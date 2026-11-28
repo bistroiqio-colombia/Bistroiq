@@ -106,6 +106,7 @@
   </footer>
 
   <script type="module">
+    import { protegerPanel } from "./acceso.js";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { 
       getFirestore, 
@@ -130,6 +131,9 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
+
+    await protegerPanel(app, "mesera");
+    const limpiar = (t) => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
     let mesaActual = "Mesa #3";
     let pedidoActual = [];
@@ -297,7 +301,7 @@
         card.innerHTML = `
           <div class="flex items-start gap-2 min-w-0 flex-1">
             <i class="fa-solid fa-circle-check text-emerald-400 text-sm animate-pulse shrink-0 mt-0.5"></i>
-            <span class="font-bold text-white text-xs whitespace-normal break-words leading-relaxed">${textoMensaje}</span>
+            <span class="font-bold text-white text-xs whitespace-normal break-words leading-relaxed">${limpiar(textoMensaje)}</span>
           </div>
           <button onclick="marcarPedidoEntregadoDirecto('${idPedido}', '${pedido.mesa}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1 rounded-lg text-[11px] font-bold transition shadow shrink-0 active:scale-95">
             Entregado
@@ -416,7 +420,6 @@
       try { await updateDoc(doc(db, "alertas", id), { atendido: true }); } catch (e) { console.error(e); }
     };
 
-    window.volverInicio = function() { window.location.href = 'index.html'; };
   </script>
 </body>
 </html>
