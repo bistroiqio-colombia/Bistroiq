@@ -208,7 +208,7 @@
     const sumar = (lista) => lista.reduce((acc, p) => acc + Number(p.total || 0), 0);
 
     // El saldo son TODOS los pedidos de la mesa que no se han pagado
-    const qPedidosMesa = query(collection(db, "pedidos_cocina"), where("mesa", "==", mesaParam));
+    const qPedidosMesa = query(collection(db, "pedidos_cocina"), where("mesa", "==", mesaParam), where("pagado", "==", false));
     onSnapshot(qPedidosMesa, (snapshot) => {
       pedidosPorPagar = snapshot.docs
         .map(d => ({ id: d.id, ...d.data() }))
@@ -463,7 +463,7 @@
         }
 
         // Si la mesa ya tiene una cuenta abierta, se actualiza esa misma (no se duplica)
-        const snapAlertas = await getDocsFromServer(query(collection(db, "alertas"), where("mesa", "==", mesaParam), where("tipo", "==", "PEDIR_CUENTA")));
+        const snapAlertas = await getDocsFromServer(query(collection(db, "alertas"), where("mesa", "==", mesaParam), where("tipo", "==", "PEDIR_CUENTA"), where("confirmado_en_caja", "==", false)));
         const abierta = snapAlertas.docs.find(d => d.data().confirmado_en_caja !== true && Array.isArray(d.data().pedidoIds));
         const cuentaRef = doc(db, "alertas", abierta ? abierta.id : `cuenta_${pendientes[0].id}`);
 
