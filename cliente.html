@@ -31,7 +31,7 @@
         <i class="fa-solid fa-bell text-base" aria-hidden="true"></i> Mesera
       </button>
       <button onclick="abrirModalPedirCuenta()" class="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 px-3.5 py-2 rounded-xl text-sm font-bold transition flex items-center gap-1.5 active:scale-95">
-        <i class="fa-solid fa-file-invoice-dollar text-base" aria-hidden="true"></i> Cuenta
+        <i class="fa-solid fa-file-invoice-dollar text-base" aria-hidden="true"></i> Pedir Cuenta
       </button>
     </div>
   </header>
@@ -111,13 +111,14 @@
 
   <!-- MODAL PEDIR CUENTA -->
   <div id="modal-pedir-cuenta" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden transition-opacity">
-    <div class="bg-slate-800 border border-slate-700 w-full max-w-sm rounded-2xl p-6 space-y-5 shadow-2xl">
+    <div class="bg-slate-800 border border-slate-700 w-full max-w-sm rounded-2xl p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
       <div class="text-center space-y-1">
         <h3 class="font-bold text-white text-lg flex items-center justify-center gap-2">
           <i class="fa-solid fa-file-invoice-dollar text-emerald-400 text-xl"></i> Solicitar la Cuenta
         </h3>
         <p class="text-xs text-slate-300">Resumen de consumos de tu mesa:</p>
         <p class="text-2xl font-black text-emerald-400 mt-1" id="monto-total-cuenta">$ 0 COP</p>
+        <div id="detalle-cuenta" class="text-xs text-slate-300 text-left space-y-1 pt-2"></div>
       </div>
       <div class="space-y-3">
         <button onclick="enviarSolicitudCuenta('EFECTIVO')" class="w-full bg-slate-700 hover:bg-slate-650 border border-emerald-500/40 text-white p-4 rounded-xl font-bold text-sm transition flex items-center justify-between active:scale-95">
@@ -169,6 +170,9 @@
       collection, 
       onSnapshot, 
       addDoc,
+      doc,
+      getDocsFromServer,
+      runTransaction,
       query,
       where 
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
@@ -189,43 +193,46 @@
     let menuCompleto = [];
     let categoriaSeleccionada = 'sencillos';
     let platoTemporalSeleccionado = null;
-    let saldoConsumidoMesa = 0;
+    let pedidosPorPagar = [];
+    let enviandoPedido = false;
+    let enviandoCuenta = false;
 
+    // Acepta ?mesa=3 o ?mesa=Mesa%20%233 y siempre guarda "Mesa #3"
     const params = new URLSearchParams(window.location.search);
-    const mesaParam = params.get('mesa') || "Mesa #3";
+    const numeroMesa = (params.get('mesa') || '').match(/\d+/);
+    const mesaParam = `Mesa #${numeroMesa ? Number(numeroMesa[0]) : 3}`;
     
     document.getElementById("label-mesa-cliente").innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> ${mesaParam} • Pedido en Línea`;
 
-    // ESCUCHADOR BLINDADO Y PERSISTENTE DE SALDO (Suma los pedidos entregados/listos de la sesión actual)
-    const qPedidosEntregados = query(collection(db, "pedidos_cocina"), where("mesa", "==", mesaParam));
-    onSnapshot(qPedidosEntregados, (snapshot) => {
-      let sumaTotal = 0;
-      const inicioHoy = new Date();
-      inicioHoy.setHours(0,0,0,0);
+    const formato = (n) => `$ ${Number(n).toLocaleString("es-CO")} COP`;
+    const sumar = (lista) => lista.reduce((acc, p) => acc + Number(p.total || 0), 0);
 
-      snapshot.forEach((docSnap) => {
-        const pedido = docSnap.data();
-        const fechaPedido = pedido.fecha ? new Date(pedido.fecha) : new Date();
-
-        if (fechaPedido >= inicioHoy && pedido.pagado !== true) {
-          const estado = (pedido.estado || '').toUpperCase();
-          if (estado === 'ENTREGADO' || estado === 'LISTO' || pedido.entregado === true) {
-            sumaTotal += Number(pedido.total || 0);
-          }
-        }
-      });
-      saldoConsumidoMesa = sumaTotal;
+    // El saldo son TODOS los pedidos de la mesa que no se han pagado
+    const qPedidosMesa = query(collection(db, "pedidos_cocina"), where("mesa", "==", mesaParam));
+    onSnapshot(qPedidosMesa, (snapshot) => {
+      pedidosPorPagar = snapshot.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(p => p.pagado !== true);
+      pintarSaldo();
     });
 
-    const qLiberacion = query(collection(db, "alertas"), where("mesa", "==", mesaParam), where("tipo", "==", "PEDIR_CUENTA"));
-    onSnapshot(qLiberacion, (snapshot) => {
-      snapshot.forEach((docSnap) => {
-        const alerta = docSnap.data();
-        if (alerta.confirmado_en_caja === true) {
-          saldoConsumidoMesa = 0;
-        }
+    function pintarSaldo() {
+      document.getElementById("monto-total-cuenta").textContent = formato(sumar(pedidosPorPagar));
+      const detalle = document.getElementById("detalle-cuenta");
+      detalle.innerHTML = "";
+      pedidosPorPagar.forEach((p) => {
+        const entregado = p.entregado === true || p.estado === 'ENTREGADO';
+        const fila = document.createElement("div");
+        fila.className = "flex justify-between gap-2 border-t border-slate-700/60 pt-1";
+        const texto = document.createElement("span");
+        texto.textContent = `${p.resumen || 'Pedido'} ${entregado ? '✅' : '⏳ en preparación'}`;
+        const valor = document.createElement("span");
+        valor.className = "font-bold shrink-0";
+        valor.textContent = formato(p.total || 0);
+        fila.append(texto, valor);
+        detalle.appendChild(fila);
       });
-    });
+    }
 
     onSnapshot(collection(db, "inventario_insumos"), (snapshot) => {
       menuCompleto = [];
@@ -278,11 +285,13 @@
           <div class="space-y-2 pt-2 border-t border-slate-700/50">
             <div class="flex justify-between items-center">
               <span class="font-extrabold text-emerald-400 text-base">$ ${Number(plato.precio || 0).toLocaleString("es-CO")} COP</span>
-              ${estaDisponible ? `<button onclick="solicitarTipoPedido('${plato.id}', '${plato.nombre}',${plato.precio})" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-sm font-bold transition active:scale-95 flex items-center gap-1.5"><i class="fa-solid fa-plus"></i> Agregar</button>` : `<span class="text-xs text-rose-400 font-semibold italic">Agotado</span>`}
+              ${estaDisponible ? `<button class="btn-agregar bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-sm font-bold transition active:scale-95 flex items-center gap-1.5"><i class="fa-solid fa-plus"></i> Agregar</button>` : `<span class="text-xs text-rose-400 font-semibold italic">Agotado</span>`}
             </div>
             <p class="text-xs text-slate-300 font-medium flex items-center gap-1"><i class="fa-solid fa-bag-shopping text-amber-400"></i> Para llevar: +$1.000 COP empaque</p>
           </div>
         `;
+        const boton = card.querySelector('.btn-agregar');
+        if (boton) boton.onclick = () => solicitarTipoPedido(plato.id, plato.nombre, Number(plato.precio || 0));
         contenedorMenu.appendChild(card);
       });
     }
@@ -396,7 +405,8 @@
     window.confirmarEnviarCocinaDirecto = function() { abrirModalCarrito(); };
 
     window.confirmarEnviarCocina = async function() {
-      if (carrito.length === 0) return;
+      if (carrito.length === 0 || enviandoPedido) return;
+      enviandoPedido = true;
       const resumen = carrito.map(i => `${i.cantidad}x ${i.nombre}`).join(", ");
       const subtotalPedido = carrito.reduce((acc, item) => acc + (item.precio * item.cantidad), 0);
 
@@ -418,16 +428,19 @@
       } catch (e) {
         console.error("Error enviando pedido:", e);
         alert("⚠️ Hubo un detalle al enviar el pedido.");
+      } finally {
+        enviandoPedido = false;
       }
     };
 
     window.abrirModalPedirCuenta = function() {
+      if (carrito.length > 0) {
+        alert("⚠️ Tienes platos sin enviar. Confírmalos o bórralos antes de pedir la cuenta.");
+        abrirModalCarrito();
+        return;
+      }
       document.getElementById("info-transferencia-oculta").classList.add("hidden");
-      
-      const totalCarritoNoEnviado = carrito.reduce((acc, item) => acc + (item.precio * item.cantidad), 0);
-      const montoTotalPagar = saldoConsumidoMesa + totalCarritoNoEnviado;
-
-      document.getElementById("monto-total-cuenta").textContent = `$ ${montoTotalPagar.toLocaleString("es-CO")} COP`;
+      pintarSaldo();
       document.getElementById("modal-pedir-cuenta").classList.remove("hidden");
     };
 
@@ -435,32 +448,64 @@
     window.mostrarDatosTransferencia = function() { document.getElementById("info-transferencia-oculta").classList.remove("hidden"); };
 
     window.enviarSolicitudCuenta = async function(metodoPago) {
-      const totalCarritoNoEnviado = carrito.reduce((acc, item) => acc + (item.precio * item.cantidad), 0);
-      const montoTotalPagar = saldoConsumidoMesa + totalCarritoNoEnviado;
-
-      if (montoTotalPagar <= 0) {
-        alert("⚠️ No tienes consumos pendientes por pagar.");
-        return;
-      }
-
+      if (enviandoCuenta) return;
+      enviandoCuenta = true;
       try {
-        await addDoc(collection(db, "alertas"), {
-          mesa: mesaParam,
-          tipo: "PEDIR_CUENTA",
-          metodo: metodoPago,
-          total: montoTotalPagar,
-          monto: montoTotalPagar,
-          valor: montoTotalPagar,
-          mensaje: `💳 ${mesaParam} solicita la cuenta ($${montoTotalPagar.toLocaleString("es-CO")} COP - ${metodoPago})`,
-          atendido: false,
-          confirmado_en_caja: false,
-          fecha: new Date().toISOString()
+        const snapPedidos = await getDocsFromServer(qPedidosMesa);
+        const pendientes = snapPedidos.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .filter(p => p.pagado !== true)
+          .sort((a, b) => `${a.fecha}${a.id}`.localeCompare(`${b.fecha}${b.id}`));
+
+        if (pendientes.length === 0) {
+          alert("⚠️ No tienes consumos pendientes por pagar.");
+          return;
+        }
+
+        // Si la mesa ya tiene una cuenta abierta, se actualiza esa misma (no se duplica)
+        const snapAlertas = await getDocsFromServer(query(collection(db, "alertas"), where("mesa", "==", mesaParam), where("tipo", "==", "PEDIR_CUENTA")));
+        const abierta = snapAlertas.docs.find(d => d.data().confirmado_en_caja !== true && Array.isArray(d.data().pedidoIds));
+        const cuentaRef = doc(db, "alertas", abierta ? abierta.id : `cuenta_${pendientes[0].id}`);
+
+        const resultado = await runTransaction(db, async (tx) => {
+          const cuentaSnap = await tx.get(cuentaRef);
+          const lecturas = await Promise.all(pendientes.map(p => tx.get(doc(db, "pedidos_cocina", p.id))));
+          const vigentes = lecturas.filter(s => s.exists() && s.data().pagado !== true);
+          const total = vigentes.reduce((acc, s) => acc + Number(s.data().total || 0), 0);
+          const pedidoIds = vigentes.map(s => s.id);
+
+          if (total <= 0 || (cuentaSnap.exists() && cuentaSnap.data().confirmado_en_caja === true)) {
+            throw new Error("La cuenta cambió. Vuelve a abrirla.");
+          }
+
+          const previa = cuentaSnap.exists() ? cuentaSnap.data() : null;
+          if (previa && previa.total === total && previa.metodo === metodoPago) {
+            return { total, repetida: true };
+          }
+
+          tx.set(cuentaRef, {
+            mesa: mesaParam,
+            tipo: "PEDIR_CUENTA",
+            metodo: metodoPago,
+            total: total,
+            pedidoIds: pedidoIds,
+            mensaje: `💳 ${mesaParam} solicita la cuenta (${formato(total)} - ${metodoPago})`,
+            atendido: false,
+            confirmado_en_caja: false,
+            fecha: new Date().toISOString()
+          });
+          return { total, repetida: false };
         });
-        alert(`✅ Solicitud enviada por $${montoTotalPagar.toLocaleString("es-CO")} COP. La mesera se acercará con la cuenta (${metodoPago}).`);
+
+        alert(resultado.repetida
+          ? `ℹ️ Tu cuenta por ${formato(resultado.total)} ya fue solicitada.`
+          : `✅ Solicitud enviada por ${formato(resultado.total)}. La mesera se acercará con la cuenta (${metodoPago}).`);
         cerrarModalPedirCuenta();
       } catch (e) {
         console.error("Error al pedir la cuenta:", e);
-        alert("⚠️ Hubo un error al solicitar la cuenta.");
+        alert("⚠️ No se pudo solicitar la cuenta. Revisa tu internet e intenta de nuevo.");
+      } finally {
+        enviandoCuenta = false;
       }
     };
 
