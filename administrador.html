@@ -137,6 +137,7 @@
   </main>
 
   <script type="module">
+    import { protegerPanel } from "./acceso.js";
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
     import { 
       getFirestore, 
@@ -162,6 +163,9 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
+
+    await protegerPanel(app, "admin");
+    const limpiar = (t) => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
     let menuAdminCompleto = [];
     let cuentasConfirmadas = [];
@@ -484,7 +488,6 @@
       }
     };
 
-    window.volverInicio = function() { window.location.href = 'index.html'; };
   </script>
 </body>
 </html>
