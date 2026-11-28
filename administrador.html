@@ -95,7 +95,7 @@
           </div>
           <div>
             <label class="text-sm font-bold text-slate-200 block mb-1.5">Precio (COP):</label>
-            <input type="number" id="precio-plato" required placeholder="Ej. 35000" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-base text-white">
+            <input type="number" id="precio-plato" required min="1" placeholder="Ej. 35000" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-base text-white">
           </div>
           <div>
             <label class="text-sm font-bold text-slate-200 block mb-1.5">Categoría:</label>
@@ -143,11 +143,10 @@
       collection, 
       onSnapshot, 
       doc, 
-      getDocs,
-      updateDoc, 
+      getDocsFromServer,
+      runTransaction,
       setDoc,
       deleteDoc,
-      addDoc,
       query, 
       where 
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
@@ -165,7 +164,11 @@
     const db = getFirestore(app);
 
     let menuAdminCompleto = [];
+    let cuentasConfirmadas = [];
     let audioCtx = null;
+    let sonidoActivo = false;
+    let primeraCargaPagos = true;
+    let procesando = false;
 
     window.desbloquearAudioAdmin = function() {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -175,10 +178,27 @@
     window.activarSonidoAdmin = function(e) {
       if (e) e.stopPropagation();
       window.desbloquearAudioAdmin();
+      sonidoActivo = true;
       const btn = document.getElementById("btn-sonido-admin");
       btn.className = "bg-emerald-600 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-bold shadow flex items-center gap-1";
       btn.innerHTML = `<i class="fa-solid fa-volume-high text-xs"></i> <span>Activo</span>`;
+      sonarAviso();
     };
+
+    function sonarAviso() {
+      if (!sonidoActivo || !audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.5);
+    }
+
+    const pesos = (n) => `$ ${Number(n).toLocaleString("es-CO")} COP`;
 
     function renderizarPanelMesas() {
       const panel = document.getElementById("panel-control-mesas");
@@ -191,7 +211,7 @@
         card.innerHTML = `
           <div>
             <p class="font-extrabold text-white text-sm">${nombreMesa}</p>
-            <p class="text-[10px] text-slate-400 mt-0.5">Control Salón</p>
+            <p class="text-[10px] text-slate-400 mt-0.5" id="saldo-mesa-${i}">Libre</p>
           </div>
           <button onclick="cierreDirectoMesa('${nombreMesa}')" class="bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 py-2 px-2 rounded-lg text-xs font-bold transition active:scale-95 shadow">
             Cerrar Mesa
@@ -202,52 +222,119 @@
     }
     renderizarPanelMesas();
 
+    onSnapshot(collection(db, "pedidos_cocina"), (snapshot) => {
+      const saldos = {};
+      snapshot.forEach((d) => {
+        const p = d.data();
+        if (p.pagado !== true) saldos[p.mesa] = (saldos[p.mesa] || 0) + Number(p.total || 0);
+      });
+      for (let i = 1; i <= 6; i++) {
+        const saldo = saldos[`Mesa #${i}`] || 0;
+        document.getElementById(`saldo-mesa-${i}`).textContent = saldo > 0 ? `Debe ${pesos(saldo)}` : "Libre";
+      }
+    });
+
+    async function leerPendientes(mesa) {
+      const snap = await getDocsFromServer(query(collection(db, "pedidos_cocina"), where("mesa", "==", mesa)));
+      return snap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(p => p.pagado !== true)
+        .sort((a, b) => `${a.fecha}${a.id}`.localeCompare(`${b.fecha}${b.id}`));
+    }
+
+    async function leerCuentasAbiertas(mesa) {
+      const snap = await getDocsFromServer(query(collection(db, "alertas"), where("mesa", "==", mesa), where("tipo", "==", "PEDIR_CUENTA")));
+      return snap.docs.filter(d => d.data().confirmado_en_caja !== true);
+    }
+
+    // Único punto donde se cobra: marca los pedidos como pagados y la cuenta
+    // como confirmada en una sola operación (todo o nada)
+    async function cobrar(cuentaRef, mesa, pedidoIds, totalEsperado, metodo) {
+      await runTransaction(db, async (tx) => {
+        const cuentaSnap = await tx.get(cuentaRef);
+        const lecturas = await Promise.all(pedidoIds.map(id => tx.get(doc(db, "pedidos_cocina", id))));
+
+        if (cuentaSnap.exists() && cuentaSnap.data().confirmado_en_caja === true) throw new Error("Esta cuenta ya fue cobrada.");
+        if (lecturas.some(s => !s.exists() || s.data().pagado === true)) throw new Error("Algún pedido ya fue cobrado o eliminado.");
+        const total = lecturas.reduce((acc, s) => acc + Number(s.data().total || 0), 0);
+        if (total !== totalEsperado) throw new Error("El total cambió. Revisa la cuenta.");
+
+        const ahora = new Date().toISOString();
+        lecturas.forEach(s => tx.update(s.ref, { pagado: true, fecha_pago: ahora }));
+        tx.set(cuentaRef, {
+          mesa, tipo: "PEDIR_CUENTA", metodo, total, pedidoIds,
+          atendido: true, confirmado_en_caja: true, pagado: true,
+          fecha: cuentaSnap.exists() ? cuentaSnap.data().fecha : ahora,
+          fecha_pago: ahora
+        });
+      });
+    }
+
     window.cierreDirectoMesa = async function(nombreMesa) {
-      if (confirm(`¿Estás seguro de realizar el Cierre de Mesa para ${nombreMesa}? Esto liberará la mesa y reiniciará su consumo a $0.`)) {
-        try {
-          await addDoc(collection(db, "alertas"), {
-            mesa: nombreMesa,
-            tipo: "PEDIR_CUENTA",
-            metodo: "CIERRE_DIRECTO",
-            total: 0,
-            atendido: true,
-            confirmado_en_caja: true,
-            fecha: new Date().toISOString()
-          });
-          alert(`✅ ${nombreMesa} cerrada y liberada exitosamente.`);
-        } catch (e) {
-          console.error("Error al cerrar mesa:", e);
-          alert("⚠️ Hubo un error al cerrar la mesa.");
+      if (procesando) return;
+      procesando = true;
+      try {
+        const pendientes = await leerPendientes(nombreMesa);
+        const abiertas = await leerCuentasAbiertas(nombreMesa);
+
+        if (pendientes.length === 0) {
+          if (abiertas.length && confirm(`${nombreMesa} no debe nada. ¿Borrar sus solicitudes de cuenta viejas?`)) {
+            await Promise.all(abiertas.map(d => deleteDoc(d.ref)));
+          } else if (!abiertas.length) {
+            alert(`${nombreMesa} no tiene consumos pendientes.`);
+          }
+          return;
         }
+
+        const total = pendientes.reduce((acc, p) => acc + Number(p.total || 0), 0);
+        const opcion = prompt(`${nombreMesa} debe ${pesos(total)}.\n¿Cómo pagó?\n1 = Efectivo\n2 = Transferencia\n(Cancelar para no cerrar)`);
+        if (opcion !== "1" && opcion !== "2") return;
+
+        const principal = abiertas.find(d => Array.isArray(d.data().pedidoIds));
+        const cuentaRef = doc(db, "alertas", principal ? principal.id : `cuenta_${pendientes[0].id}`);
+        await cobrar(cuentaRef, nombreMesa, pendientes.map(p => p.id), total, opcion === "1" ? "EFECTIVO" : "TRANSFERENCIA");
+        await Promise.all(abiertas.filter(d => d.id !== cuentaRef.id).map(d => deleteDoc(d.ref)));
+        alert(`✅ ${nombreMesa} cobrada (${pesos(total)}) y liberada.`);
+      } catch (e) {
+        console.error("Error al cerrar mesa:", e);
+        alert(`⚠️ ${e.message}`);
+      } finally {
+        procesando = false;
       }
     };
 
-    onSnapshot(collection(db, "alertas"), (snapshot) => {
-      let totalVentas = 0;
+    // Métricas: solo cuentas cobradas hoy
+    function pintarMetricas() {
       let totalEfectivo = 0;
       let totalTransferencia = 0;
+      const hoy = new Date().toDateString();
 
-      snapshot.forEach((docSnap) => {
-        const alerta = docSnap.data();
-        if (alerta.tipo === "PEDIR_CUENTA" && alerta.confirmado_en_caja === true && alerta.total > 0) {
-          const monto = Number(alerta.total || alerta.monto || alerta.valor || 0);
-          totalVentas += monto;
-          const metodoPago = (alerta.metodo || 'EFECTIVO').toUpperCase();
-          if (metodoPago.includes("EFECTIVO")) totalEfectivo += monto;
-          else totalTransferencia += monto;
-        }
+      cuentasConfirmadas.forEach((c) => {
+        if (new Date(c.fecha_pago || c.fecha).toDateString() !== hoy) return;
+        const monto = Number(c.total || 0);
+        if ((c.metodo || 'EFECTIVO').toUpperCase().includes("EFECTIVO")) totalEfectivo += monto;
+        else totalTransferencia += monto;
       });
 
-      document.getElementById("admin-ventas-totales").textContent = `$ ${totalVentas.toLocaleString("es-CO")} COP`;
-      document.getElementById("admin-efectivo").textContent = `$ ${totalEfectivo.toLocaleString("es-CO")} COP`;
-      document.getElementById("admin-transferencias").textContent = `$ ${totalTransferencia.toLocaleString("es-CO")} COP`;
-    });
+      document.getElementById("admin-ventas-totales").textContent = pesos(totalEfectivo + totalTransferencia);
+      document.getElementById("admin-efectivo").textContent = pesos(totalEfectivo);
+      document.getElementById("admin-transferencias").textContent = pesos(totalTransferencia);
+    }
 
-    const qPagos = query(collection(db, "alertas"), where("tipo", "==", "PEDIR_CUENTA"), where("atendido", "==", true), where("confirmado_en_caja", "!=", true));
+    onSnapshot(query(collection(db, "alertas"), where("confirmado_en_caja", "==", true)), (snapshot) => {
+      cuentasConfirmadas = snapshot.docs.map(d => d.data()).filter(c => c.tipo === "PEDIR_CUENTA");
+      pintarMetricas();
+    });
+    setInterval(pintarMetricas, 60000);
+
+    const qPagos = query(collection(db, "alertas"), where("tipo", "==", "PEDIR_CUENTA"), where("atendido", "==", true), where("confirmado_en_caja", "==", false));
     onSnapshot(qPagos, (snapshot) => {
       const contenedor = document.getElementById("contenedor-pagos-pendientes");
       const contador = document.getElementById("contador-pagos");
       contador.textContent = `${snapshot.size} Por Confirmar`;
+
+      if (!primeraCargaPagos && snapshot.docChanges().some(change => change.type === 'added')) sonarAviso();
+      primeraCargaPagos = false;
 
       if (snapshot.empty) {
         contenedor.innerHTML = `<div class="text-center text-slate-300 text-sm py-4">No hay pagos pendientes de verificación en este momento.</div>`;
@@ -258,7 +345,7 @@
       snapshot.forEach((docSnap) => {
         const pago = docSnap.data();
         const id = docSnap.id;
-        const montoTotal = Number(pago.total || pago.monto || pago.valor || 0);
+        const montoTotal = Number(pago.total || 0);
         const esEfectivo = (pago.metodo || 'EFECTIVO').toUpperCase().includes("EFECTIVO");
 
         const card = document.createElement("div");
@@ -269,9 +356,9 @@
               <span class="font-extrabold text-white text-base">${pago.mesa || 'Mesa'}</span>
               <span class="${esEfectivo ? 'bg-emerald-500/20 text-emerald-300' : 'bg-indigo-500/20 text-indigo-300'} border text-xs px-2.5 py-0.5 rounded font-bold">${esEfectivo ? '💵 EFECTIVO' : '📲 TRANSFERENCIA'}</span>
             </div>
-            <div class="text-xs text-slate-200">Cuenta enviada por la mesera por <span class="font-bold text-emerald-400 text-sm">$${montoTotal.toLocaleString("es-CO")} COP</span>.</div>
+            <div class="text-xs text-slate-200">Cuenta enviada por la mesera por <span class="font-bold text-emerald-400 text-sm">${pesos(montoTotal)}</span>.</div>
           </div>
-          <button onclick="confirmarPago('${id}', '${pago.mesa}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition shadow">
+          <button onclick="confirmarPago('${id}', '${pago.mesa}', ${montoTotal})" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition shadow">
             <i class="fa-solid fa-check mr-1"></i> Confirmar Cobro y Liberar Mesa
           </button>
         `;
@@ -307,10 +394,11 @@
             <p class="text-xs text-indigo-300 font-bold capitalize">Categoría: ${item.categoria || 'sencillos'}</p>
             <p class="text-emerald-400 text-sm font-black">$ ${Number(item.precio || 0).toLocaleString("es-CO")} COP</p>
           </div>
-          <button onclick="eliminarPlatoFirebase('${item.id}', '${item.nombre}')" class="bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-900/40 p-2.5 rounded-lg text-xs transition shrink-0" title="Eliminar plato">
+          <button class="btn-eliminar bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-900/40 p-2.5 rounded-lg text-xs transition shrink-0" title="Eliminar plato">
             <i class="fa-solid fa-trash"></i> Eliminar
           </button>
         `;
+        card.querySelector('.btn-eliminar').onclick = () => eliminarPlatoFirebase(item.id, item.nombre);
         contenedorMenu.appendChild(card);
       });
     }
@@ -339,34 +427,60 @@
       }
     };
 
-    window.confirmarPago = async function(id, mesa) {
+    window.confirmarPago = async function(id, mesa, montoVisto) {
+      if (procesando) return;
+      procesando = true;
       try {
-        await updateDoc(doc(db, "alertas", id), { 
-          confirmado_en_caja: true, 
-          pagado: true, 
-          atendido: true 
-        });
+        const cuentaRef = doc(db, "alertas", id);
+        const pendientes = await leerPendientes(mesa);
+        const cuenta = (await leerCuentasAbiertas(mesa)).find(d => d.id === id);
+
+        if (!cuenta) throw new Error("Esta cuenta ya fue cobrada o cerrada.");
+        if (pendientes.length === 0) throw new Error("La mesa no tiene pedidos por cobrar. Usa Cerrar Mesa para borrar esta solicitud.");
+
+        const ids = pendientes.map(p => p.id);
+        const total = pendientes.reduce((acc, p) => acc + Number(p.total || 0), 0);
+        const idsCuenta = cuenta.data().pedidoIds || [];
+        const cambio = total !== montoVisto || ids.length !== idsCuenta.length || ids.some(i => !idsCuenta.includes(i));
+
+        if (cambio) {
+          // Hay pedidos nuevos: se actualiza la cuenta y vuelve a la mesera
+          await runTransaction(db, async (tx) => {
+            const snap = await tx.get(cuentaRef);
+            if (!snap.exists() || snap.data().confirmado_en_caja === true) throw new Error("Esta cuenta ya fue cobrada.");
+            tx.update(cuentaRef, { total, pedidoIds: ids, atendido: false });
+          });
+          alert(`ℹ️ La cuenta de ${mesa} cambió a ${pesos(total)}. Volvió a la mesera para que la envíe de nuevo. No se cobró nada.`);
+          return;
+        }
+
+        if (!confirm(`¿Confirmas que recibiste ${pesos(total)} de ${mesa}?`)) return;
+        await cobrar(cuentaRef, mesa, ids, total, cuenta.data().metodo || "EFECTIVO");
         alert(`✅ Pago de ${mesa} verificado, sumado a caja y mesa liberada con éxito.`);
       } catch (e) {
         console.error("Error al confirmar pago:", e);
+        alert(`⚠️ ${e.message}`);
+      } finally {
+        procesando = false;
       }
     };
 
     window.realizarCierreCaja = async function() {
-      if (confirm('⚠️ ¿Estás seguro de realizar el cierre de caja diario? Esto limpiará todas las alertas y comandas para dejar el sistema en ceros.')) {
-        try {
-          const snapshotAlertas = await getDocs(collection(db, "alertas"));
-          const borradosAlertas = snapshotAlertas.docs.map(docSnap => deleteDoc(doc(db, "alertas", docSnap.id)));
-          
-          const snapshotPedidos = await getDocs(collection(db, "pedidos_cocina"));
-          const borradosPedidos = snapshotPedidos.docs.map(docSnap => deleteDoc(doc(db, "pedidos_cocina", docSnap.id)));
+      if (!confirm('⚠️ ¿Estás seguro de realizar el cierre de caja diario? Esto limpiará todas las alertas y comandas para dejar el sistema en ceros.')) return;
+      try {
+        const snapshotPedidos = await getDocsFromServer(collection(db, "pedidos_cocina"));
+        const deuda = snapshotPedidos.docs
+          .filter(d => d.data().pagado !== true)
+          .reduce((acc, d) => acc + Number(d.data().total || 0), 0);
 
-          await Promise.all([...borradosAlertas, ...borradosPedidos]);
-          alert('🔒 Cierre de caja realizado con éxito. Base de datos totalmente limpia y lista.');
-        } catch (e) { 
-          console.error(e);
-          alert('⚠️ Hubo un detalle al realizar el cierre.');
-        }
+        if (deuda > 0 && !confirm(`🛑 Hay ${pesos(deuda)} SIN COBRAR. Si continúas se borran y no entran a caja. ¿Borrar de todas formas?`)) return;
+
+        const snapshotAlertas = await getDocsFromServer(collection(db, "alertas"));
+        await Promise.all([...snapshotAlertas.docs, ...snapshotPedidos.docs].map(d => deleteDoc(d.ref)));
+        alert('🔒 Cierre de caja realizado con éxito. Base de datos totalmente limpia y lista.');
+      } catch (e) { 
+        console.error(e);
+        alert('⚠️ Hubo un detalle al realizar el cierre.');
       }
     };
 
