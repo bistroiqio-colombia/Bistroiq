@@ -114,6 +114,7 @@
       addDoc,
       doc,
       updateDoc,
+      runTransaction,
       query,
       where 
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
@@ -132,8 +133,10 @@
 
     let mesaActual = "Mesa #3";
     let pedidoActual = [];
+    let enviandoComanda = false;
     let audioCtx = null;
     let primeraCargaAlertas = true;
+    let primeraCargaCuentas = true;
     let primeraCargaListos = true;
 
     window.desbloquearAudioMesera = function() {
@@ -210,6 +213,11 @@
       const contador = document.getElementById("contador-cuentas");
       contador.textContent = `${snapshot.size} Cuentas`;
 
+      if (!primeraCargaCuentas && snapshot.docChanges().some(change => change.type === 'added')) {
+        reproducirCampanaMesera();
+      }
+      primeraCargaCuentas = false;
+
       if (snapshot.empty) {
         contenedor.innerHTML = `<div class="text-center text-slate-400 text-xs py-3">No hay solicitudes de cuenta pendientes.</div>`;
         return;
@@ -219,7 +227,7 @@
       snapshot.forEach((docSnap) => {
         const cuenta = docSnap.data();
         const id = docSnap.id;
-        const montoActual = Number(cuenta.total || cuenta.monto || cuenta.valor || 0);
+        const montoActual = Number(cuenta.total || 0);
         const esEfectivo = (cuenta.metodo || 'EFECTIVO').toUpperCase().includes("EFECTIVO");
 
         const card = document.createElement("div");
@@ -231,7 +239,7 @@
               <span class="font-bold text-white text-xs truncate">${cuenta.mesa || 'Mesa'} pide la cuenta</span>
             </div>
             <p class="text-[11px] font-bold truncate ${esEfectivo ? 'text-emerald-300' : 'text-indigo-300'}">
-              Pago: ${esEfectivo ? '💵 EFECTIVO' : '📲 TRANSFERENCIA'} • <span class="text-amber-400 font-black">${montoActual > 0 ? '$ ' + montoActual.toLocaleString("es-CO") + ' COP' : 'Monto por confirmar'}</span>
+              Pago: ${esEfectivo ? '💵 EFECTIVO' : '📲 TRANSFERENCIA'} • <span class="text-amber-400 font-black">$ ${montoActual.toLocaleString("es-CO")} COP</span>
             </p>
           </div>
           <button onclick="confirmarMontoYEnviar('${id}', '${cuenta.mesa}', ${montoActual})" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-[11px] font-bold transition shadow active:scale-95 flex items-center gap-1 shrink-0">
@@ -242,28 +250,23 @@
       });
     });
 
-    window.confirmarMontoYEnviar = async function(id, mesa, montoActual) {
-      let valorFinal = montoActual;
-      if (valorFinal <= 0) {
-        const respuesta = prompt(`Ingrese el total consumido (COP) para ${mesa}:`, "35000");
-        if (!respuesta || isNaN(respuesta) || Number(respuesta) <= 0) {
-          alert("⚠️ Debe ingresar un monto válido.");
-          return;
-        }
-        valorFinal = Number(respuesta);
-      } else {
-        if (!confirm(`¿Confirmar y enviar cuenta de ${mesa} por $${valorFinal.toLocaleString("es-CO")} COP al Administrador?`)) return;
-      }
+    // La mesera NO escribe montos: solo envía el valor calculado de los pedidos
+    window.confirmarMontoYEnviar = async function(id, mesa, montoVisto) {
+      if (!confirm(`¿Confirmar y enviar cuenta de ${mesa} por $${montoVisto.toLocaleString("es-CO")} COP al Administrador?`)) return;
 
       try {
-        await updateDoc(doc(db, "alertas", id), {
-          total: valorFinal,
-          monto: valorFinal,
-          atendido: true,
-          confirmado_en_caja: false
+        const cuentaRef = doc(db, "alertas", id);
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(cuentaRef);
+          if (!snap.exists() || snap.data().confirmado_en_caja === true) throw new Error("Esta cuenta ya fue cobrada o cerrada.");
+          if (Number(snap.data().total) !== montoVisto) throw new Error("El monto cambió. Revisa el nuevo valor.");
+          tx.update(cuentaRef, { atendido: true });
         });
         alert(`✅ Cuenta de ${mesa} enviada al Administrador.`);
-      } catch (e) { console.error(e); }
+      } catch (e) {
+        console.error(e);
+        alert(`⚠️ ${e.message}`);
+      }
     };
 
     const qPedidosListosCocina = query(collection(db, "pedidos_cocina"), where("estado", "==", "LISTO"));
@@ -311,7 +314,7 @@
           entregado: true 
         });
 
-        alert(`✅ Pedido de ${mesaNombre} entregado con éxito. Saldo cargado al cliente.`);
+        alert(`✅ Pedido de ${mesaNombre} entregado con éxito.`);
       } catch (e) {
         console.error("Error al marcar pedido como entregado:", e);
         alert("⚠️ Hubo un detalle al procesar la entrega.");
@@ -338,14 +341,19 @@
             <p class="text-emerald-400 text-xs font-semibold">$ ${Number(plato.precio || 0).toLocaleString("es-CO")}</p>
           </div>
           <div class="shrink-0">
-            ${disponible ? `<button onclick="agregarPlatoMesera('${id}', '${plato.nombre}',${plato.precio})" class="bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1 rounded-lg text-xs font-bold transition active:scale-95"><i class="fa-solid fa-plus text-[10px]"></i> Añadir</button>` : `<span class="text-[10px] text-rose-400 font-semibold">Agotado</span>`}
+            ${disponible ? `<button class="btn-add bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1 rounded-lg text-xs font-bold transition active:scale-95"><i class="fa-solid fa-plus text-[10px]"></i> Añadir</button>` : `<span class="text-[10px] text-rose-400 font-semibold">Agotado</span>`}
           </div>
         `;
+        const boton = card.querySelector('.btn-add');
+        if (boton) boton.onclick = () => agregarPlatoMesera(id, plato.nombre, Number(plato.precio || 0));
         contenedorMenu.appendChild(card);
       });
     });
 
     window.seleccionarMesa = function(nombreMesa) {
+      if (pedidoActual.length > 0 && nombreMesa !== mesaActual) {
+        if (!confirm(`Hay platos sin enviar de ${mesaActual}. ¿Pasarlos a ${nombreMesa}?`)) return;
+      }
       mesaActual = nombreMesa;
       document.getElementById("mesa-seleccionada-label").textContent = `${mesaActual}`;
       document.getElementById("resumen-mesa-pie").textContent = `${mesaActual} • Items acumulados`;
@@ -375,11 +383,12 @@
     }
 
     window.enviarComandaMesera = async function() {
-      if (pedidoActual.length === 0) return;
+      if (pedidoActual.length === 0 || enviandoComanda) return;
       const resumen = pedidoActual.map(i => i.nombre).join(", ");
       const total = pedidoActual.reduce((acc, item) => acc + item.precio, 0);
 
       if (confirm(`¿Enviar comanda para ${mesaActual}?\nTotal: $${total.toLocaleString("es-CO")} COP`)) {
+        enviandoComanda = true;
         try {
           await addDoc(collection(db, "pedidos_cocina"), {
             mesa: mesaActual,
@@ -387,12 +396,19 @@
             resumen: resumen,
             total: total,
             estado: "PENDIENTE",
+            entregado: false,
+            pagado: false,
             fecha: new Date().toISOString()
           });
           alert(`🚀 Comanda de ${mesaActual} enviada a Cocina.`);
           pedidoActual = [];
           actualizarBarraMesera();
-        } catch (e) { console.error(e); }
+        } catch (e) {
+          console.error(e);
+          alert("⚠️ No se pudo enviar la comanda.");
+        } finally {
+          enviandoComanda = false;
+        }
       }
     };
 
