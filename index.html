@@ -37,8 +37,8 @@
         <i class="fa-solid fa-chevron-right text-emerald-200 group-hover:translate-x-1 transition" aria-hidden="true"></i>
       </a>
 
-      <!-- Soy Mesera (Azul - Acceso libre para demostración) -->
-      <a href="mesera.html" class="bg-indigo-600 hover:bg-indigo-500 p-4 rounded-2xl flex items-center justify-between shadow-lg transition group block text-white">
+      <!-- Soy Mesera -->
+      <a id="ir-mesera" href="mesera.html" class="hidden bg-indigo-600 hover:bg-indigo-500 p-4 rounded-2xl flex items-center justify-between shadow-lg transition group block text-white">
         <div class="flex items-center gap-3.5">
           <div class="bg-black/10 p-3 rounded-xl text-white">
             <i class="fa-solid fa-user-tie text-lg" aria-hidden="true"></i>
@@ -51,8 +51,8 @@
         <i class="fa-solid fa-chevron-right text-indigo-200 group-hover:translate-x-1 transition" aria-hidden="true"></i>
       </a>
 
-      <!-- Soy Cocina (Naranja - Acceso libre para demostración) -->
-      <a href="Cocina.html" class="bg-amber-600 hover:bg-amber-500 p-4 rounded-2xl flex items-center justify-between shadow-lg transition group block text-white">
+      <!-- Soy Cocina -->
+      <a id="ir-cocina" href="Cocina.html" class="hidden bg-amber-600 hover:bg-amber-500 p-4 rounded-2xl flex items-center justify-between shadow-lg transition group block text-white">
         <div class="flex items-center gap-3.5">
           <div class="bg-black/10 p-3 rounded-xl text-white">
             <i class="fa-solid fa-fire text-lg" aria-hidden="true"></i>
@@ -65,8 +65,8 @@
         <i class="fa-solid fa-chevron-right text-amber-200 group-hover:translate-x-1 transition" aria-hidden="true"></i>
       </a>
 
-      <!-- Administrador / Caja (Oscuro - Protegido por PIN) -->
-      <button onclick="verificarAcceso('administrador.html', 'admin')" class="w-full bg-slate-800 hover:bg-slate-700/80 border border-slate-700 p-4 rounded-2xl flex items-center justify-between shadow-lg transition group text-white cursor-pointer text-left">
+      <!-- Administrador / Caja -->
+      <a id="ir-admin" href="administrador.html" class="hidden w-full bg-slate-800 hover:bg-slate-700/80 border border-slate-700 p-4 rounded-2xl flex items-center justify-between shadow-lg transition group text-white cursor-pointer text-left">
         <div class="flex items-center gap-3.5">
           <div class="bg-purple-500/20 p-3 rounded-xl text-purple-400">
             <i class="fa-solid fa-chart-line text-lg" aria-hidden="true"></i>
@@ -80,7 +80,10 @@
           <i class="fa-solid fa-lock text-purple-400 text-xs" aria-hidden="true"></i>
           <i class="fa-solid fa-chevron-right text-slate-400 group-hover:translate-x-1 transition" aria-hidden="true"></i>
         </div>
-      </button>
+      </a>
+
+      <button id="btn-ingreso" onclick="abrirIngreso()" class="w-full bg-slate-800 hover:bg-slate-700/80 border border-slate-700 p-4 rounded-2xl font-bold text-sm text-white transition"><i class="fa-solid fa-lock text-purple-400 mr-2"></i>Ingreso del personal</button>
+      <button id="btn-salir" onclick="cerrarSesion()" class="hidden w-full text-slate-400 hover:text-white p-2 text-sm font-bold">Cerrar sesión</button>
 
     </div>
 
@@ -90,22 +93,24 @@
 
   </div>
 
-  <!-- Ventana del PIN -->
-  <div id="modal-pin" class="fixed inset-0 bg-black/80 z-50 hidden items-start justify-center p-4 pt-24">
-    <form id="form-pin" class="bg-slate-800 border border-slate-700 w-full max-w-sm rounded-2xl p-6 space-y-4 shadow-2xl text-center">
-      <h3 class="font-bold text-white text-base">🔒 PIN de Administrador</h3>
-      <input id="input-pin" type="password" inputmode="numeric" autocomplete="off" enterkeyhint="go" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-center text-xl text-white tracking-widest">
+  <!-- Ventana de ingreso -->
+  <div id="modal-ingreso" class="fixed inset-0 bg-black/80 z-50 hidden items-start justify-center p-4 pt-16">
+    <form id="form-ingreso" class="bg-slate-800 border border-slate-700 w-full max-w-sm rounded-2xl p-6 space-y-4 shadow-2xl text-center">
+      <h3 class="font-bold text-white text-base">🔒 Ingreso del personal</h3>
+      <input id="input-correo" type="email" required autocomplete="username" autocapitalize="none" placeholder="Correo" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-base text-white">
+      <input id="input-clave" type="password" required autocomplete="current-password" enterkeyhint="go" placeholder="Contraseña" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-base text-white">
       <div class="grid grid-cols-2 gap-3">
-        <button type="button" onclick="cerrarPin()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 py-3 rounded-xl text-sm font-bold">Cancelar</button>
-        <button type="submit" class="bg-purple-600 hover:bg-purple-500 text-white py-3 rounded-xl text-sm font-bold">Entrar</button>
+        <button type="button" onclick="cerrarIngreso()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 py-3 rounded-xl text-sm font-bold">Cancelar</button>
+        <button id="btn-entrar" type="submit" class="bg-purple-600 hover:bg-purple-500 text-white py-3 rounded-xl text-sm font-bold">Entrar</button>
       </div>
     </form>
   </div>
 
-  <!-- Lógica de Verificación de PIN solo para Administrador con Firebase -->
+  <!-- Ingreso del personal con Firebase Authentication -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { ROLES, PANELES } from "./acceso.js";
 
     // Configuración Firebase BistroIQ Colombia
     const firebaseConfig = {
@@ -117,46 +122,55 @@
       appId: "1:745222925239:web:12d0ecca6b65f1e15c1632"
     };
 
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
+    const auth = getAuth(initializeApp(firebaseConfig));
+    const ver = (id, visible) => document.getElementById(id).classList.toggle("hidden", !visible);
+    const modal = document.getElementById("modal-ingreso");
+    const clave = document.getElementById("input-clave");
 
-    const modalPin = document.getElementById("modal-pin");
-    const inputPin = document.getElementById("input-pin");
-    let paginaPendiente = "";
-
-    window.verificarAcceso = function(paginaDestino) {
-      paginaPendiente = paginaDestino;
-      inputPin.value = "";
-      modalPin.classList.replace("hidden", "flex");
-      inputPin.focus();
+    window.abrirIngreso = function() {
+      modal.classList.replace("hidden", "flex");
+      document.getElementById("input-correo").focus();
     };
 
-    window.cerrarPin = function() {
-      inputPin.blur(); // cierra el teclado
-      inputPin.value = "";
-      modalPin.classList.replace("flex", "hidden");
+    window.cerrarIngreso = function() {
+      document.activeElement.blur(); // cierra el teclado
+      clave.value = "";
+      modal.classList.replace("flex", "hidden");
     };
 
-    // Al volver atrás desde el administrador, la ventana aparece cerrada
-    window.addEventListener("pageshow", window.cerrarPin);
+    window.cerrarSesion = () => signOut(auth);
 
-    document.getElementById("form-pin").addEventListener("submit", async (evento) => {
-      evento.preventDefault();
-      const pinIngresado = inputPin.value.trim();
-      window.cerrarPin(); // primero se oculta el teclado
-
-      let pinEsperado = "9999"; // Respaldo si falla Firebase en la demo
-      try {
-        const docSnap = await getDoc(doc(db, "configuracion", "claves_sistema"));
-        if (docSnap.exists() && docSnap.data().pinAdmin) pinEsperado = String(docSnap.data().pinAdmin);
-      } catch (e) {
-        console.error("Error verificando PIN:", e);
+    // Cada rol va a su panel; soporte ve el menú con todos
+    onAuthStateChanged(auth, (usuario) => {
+      const rol = usuario ? ROLES[usuario.uid] : null;
+      if (rol && rol !== "soporte") {
+        window.location.replace(PANELES[rol]);
+        return;
       }
+      Object.keys(PANELES).forEach(r => ver(`ir-${r}`, rol === "soporte"));
+      ver("btn-ingreso", !usuario);
+      ver("btn-salir", !!usuario);
+    });
 
-      if (pinIngresado === pinEsperado) {
-        setTimeout(() => { window.location.href = paginaPendiente; }, 300);
-      } else {
-        alert("❌ PIN incorrecto. Acceso denegado al módulo de Administrador.");
+    document.getElementById("form-ingreso").addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+      const correo = document.getElementById("input-correo").value.trim();
+      const contrasena = clave.value;
+      const boton = document.getElementById("btn-entrar");
+      document.activeElement.blur();
+      boton.disabled = true;
+      try {
+        const { user } = await signInWithEmailAndPassword(auth, correo, contrasena);
+        if (!ROLES[user.uid]) {
+          await signOut(auth);
+          alert("❌ Este usuario no tiene un rol asignado.");
+        }
+        window.cerrarIngreso();
+      } catch (e) {
+        console.error("Error de ingreso:", e);
+        alert(e.code === "auth/network-request-failed" ? "⚠️ Sin conexión a internet." : "❌ No se pudo entrar. Revisa el correo y la contraseña.");
+      } finally {
+        boton.disabled = false;
       }
     });
   </script>
