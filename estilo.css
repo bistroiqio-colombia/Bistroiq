@@ -1,0 +1,51 @@
+/* BistroIQ - Estilo común de todos los paneles */
+body, body.bg-slate-900 { background-color: #070a10; }
+body header { background-color: rgba(13, 20, 36, .96); border-color: #26324c; }
+body header h1 { letter-spacing: .2px; }
+body .bg-slate-800 { background-color: #131d30; }
+body main .bg-slate-900 { background-color: #0b1220; }
+body main section, body main .rounded-2xl { border-radius: 20px; }
+body .border-slate-700 { border-color: #2a3752; }
+body button { border-radius: 14px; }
+body input, body select { font-size: 16px; }
+
+/* Foto del menú del cliente */
+.portada { height: 190px; border-radius: 20px; display: flex; flex-direction: column; justify-content: flex-end; padding: 18px;
+  background: linear-gradient(rgba(7,10,16,0) 35%, rgba(7,10,16,.92)), url("fondo.jpg") 45% 72% / cover; }
+.portada strong { font-size: 24px; color: #fff; }
+.portada span { font-size: 14px; color: #fbbf24; font-weight: 700; }
+
+/* Foto discreta arriba en mesera y administrador */
+.franja { height: 90px; border-radius: 20px; background: linear-gradient(90deg, rgba(7,10,16,.1), rgba(7,10,16,.55)), url("fondo.jpg") 45% 68% / cover; }
+
+/* Inicio */
+.inicio { margin: 0; min-height: 100vh; background: #070a10; color: #f8fafc; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; font-family: Inter, Roboto, system-ui, sans-serif; }
+.inicio .foto { position: absolute; top: 0; left: 0; right: 0; height: 440px; background: url("fondo.jpg") 42% 100% / cover; filter: brightness(1.35); }
+.inicio .velo { position: absolute; top: 0; left: 0; right: 0; height: 441px; background: linear-gradient(rgba(7,10,16,.6), rgba(7,10,16,0) 40%, rgba(7,10,16,0) 68%, #070a10); }
+.inicio .marca { position: absolute; top: 42px; left: 0; right: 0; text-align: center; text-shadow: 0 2px 14px #000; }
+.inicio .marca h1 { margin: 0; font-size: 46px; font-weight: 800; }
+.inicio .marca h1 i { font-style: normal; color: #34d399; }
+.inicio .marca h1 b { color: #fbbf24; }
+.inicio .marca p { margin: 6px 0 0; font-size: 13px; color: #e2e8f0; }
+.inicio .opciones { position: relative; box-sizing: border-box; width: 100%; max-width: 440px; padding: 330px 22px 28px; }
+.inicio .tarjeta { box-sizing: border-box; display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; margin-bottom: 12px; border-radius: 20px; background: rgba(23,33,58,.92); border: 1px solid rgba(255,255,255,.15); color: #fff; text-decoration: none; text-align: left; font: inherit; cursor: pointer; }
+.inicio .tarjeta.cliente { background: rgba(6,95,70,.92); border-color: rgba(52,211,153,.4); }
+.inicio .tarjeta.hidden, .inicio .salir.hidden { display: none; }
+.inicio .icono { width: 46px; height: 46px; border-radius: 14px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+.inicio .tarjeta strong { display: block; font-size: 17px; }
+.inicio .tarjeta small { display: block; font-size: 12px; color: #cbd5e1; margin-top: 3px; }
+.inicio .flecha { margin-left: auto; font-size: 24px; color: #fbbf24; }
+.inicio .salir { display: block; width: 100%; background: none; border: 0; color: #cbd5e1; font-weight: 700; padding: 10px; cursor: pointer; }
+.inicio footer { text-align: center; font-size: 11px; color: #94a3b8; margin-top: 12px; }
+
+/* Cocina: letra grande y alto contraste */
+.comanda { background: #131d30; border: 1px solid #334155; border-left: 8px solid #fbbf24; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.comanda .cab { display: flex; justify-content: space-between; align-items: center; font-size: 30px; font-weight: 800; color: #fbbf24; }
+.comanda .cab small { font-size: 18px; color: #cbd5e1; }
+.comanda ul { list-style: none; margin: 0; padding: 0; flex: 1; }
+.comanda li { font-size: 24px; font-weight: 700; color: #fff; padding: 8px 0; border-top: 1px solid #26324c; line-height: 1.35; overflow-wrap: anywhere; }
+.comanda .llevar { display: inline-block; background: #fbbf24; color: #111827; font-size: 15px; font-weight: 800; border-radius: 8px; padding: 2px 9px; vertical-align: middle; }
+.comanda .btn-listo { width: 100%; background: #047857; color: #fff; font-size: 20px; font-weight: 800; padding: 17px; border: 0; border-radius: 14px; cursor: pointer; }
+.plato-control h3 { font-size: 17px; white-space: normal; }
+.plato-control p { font-size: 14px; }
+.plato-control button { font-size: 14px; padding: 10px 12px; }
