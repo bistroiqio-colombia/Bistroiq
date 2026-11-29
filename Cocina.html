@@ -138,7 +138,10 @@
       const texto = String(resumen || '');
       const detalle = [...texto.matchAll(/(\d+)x (.+?) \((Comer Aquí|Para Llevar)\)(?=, \d+x |$)/g)];
       if (detalle.length) {
-        return detalle.map(m => `<li>${m[1]} × ${limpiar(m[2])}${m[3] === 'Para Llevar' ? ' <span class="llevar">PARA LLEVAR</span>' : ''}</li>`).join('');
+        return detalle.map(m => {
+          const [, plato, nota] = m[2].match(/^(.*?)(?: \[Nota: ([^\]]*)\])?$/);
+          return `<li>${m[1]} × ${limpiar(plato)}${m[3] === 'Para Llevar' ? ' <span class="llevar">PARA LLEVAR</span>' : ''}${nota ? `<span class="nota">✏️ ${limpiar(nota)}</span>` : ''}</li>`;
+        }).join('');
       }
       return texto.split(", ").map(nombre => `<li>${limpiar(nombre)}</li>`).join('');
     }
