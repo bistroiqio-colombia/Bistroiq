@@ -12,7 +12,7 @@
   </style>
   <link rel="stylesheet" href="estilo.css">
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col pb-32">
+<body class="cliente bg-slate-900 text-slate-100 min-h-screen flex flex-col pb-32">
 
   <header class="bg-slate-800 border-b border-slate-700 p-4 sticky top-0 z-40 flex justify-between items-center shadow-md">
     <div class="flex items-center gap-3">
@@ -39,15 +39,7 @@
 
   <main class="flex-1 p-4 max-w-3xl mx-auto w-full space-y-5">
     <div class="portada"><span>BistroIQ</span><strong>¿Qué se te antoja hoy?</strong></div>
-    <div class="bg-slate-800/90 border border-emerald-500/40 rounded-2xl p-4 flex items-start gap-3.5 shadow-sm">
-      <div class="bg-emerald-500/20 p-2.5 rounded-xl text-emerald-400 shrink-0 mt-0.5">
-        <i class="fa-solid fa-circle-info text-xl"></i>
-      </div>
-      <div class="text-sm text-slate-200 leading-relaxed">
-        <p class="font-bold text-white text-base mb-0.5">¿Cómo hacer tu pedido?</p>
-        Agrega los platillos que desees. Abajo en la barra flotante puedes tocar en <span class="text-emerald-400 font-bold">"Ver / Editar mi Pedido"</span> para revisar la lista o cambiar cantidades.
-      </div>
-    </div>
+    <p class="ayuda">Toca <b>Agregar</b>, escribe tus cambios y confirma tu pedido. Para llevar: <b>+$1.000</b> de empaque por plato.</p>
 
     <div class="space-y-2.5">
       <div class="flex justify-between items-center">
@@ -70,24 +62,12 @@
     </div>
   </main>
 
-  <footer id="barra-pedido-flotante" class="fixed bottom-0 left-0 right-0 bg-slate-800/95 backdrop-blur-md border-t border-slate-700 p-4 shadow-2xl z-40 hidden">
-    <div class="max-w-3xl mx-auto flex items-center justify-between gap-3">
-      <button onclick="abrirModalCarrito()" class="flex items-center gap-3 bg-slate-900/90 hover:bg-slate-900 border border-emerald-500/40 px-4 py-2.5 rounded-2xl text-left transition group active:scale-95">
-        <div class="bg-emerald-500/20 text-emerald-400 p-2.5 rounded-xl">
-          <i class="fa-solid fa-cart-shopping text-base"></i>
-        </div>
-        <div>
-          <p class="text-xs font-bold text-emerald-400 flex items-center gap-1 group-hover:underline">
-            Ver / Editar mi Pedido <i class="fa-solid fa-chevron-up text-xs animate-bounce"></i>
-          </p>
-          <p class="text-sm font-black text-white" id="total-pedido-flotante">0 platos seleccionados</p>
-        </div>
-      </button>
-
-      <button onclick="confirmarEnviarCocinaDirecto()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-3.5 rounded-2xl text-sm font-bold transition shadow-lg active:scale-95 flex items-center gap-2 shrink-0">
-        <i class="fa-solid fa-paper-plane text-base" aria-hidden="true"></i> Enviar a Cocina
-      </button>
-    </div>
+  <footer id="barra-pedido-flotante" class="barra-pedido fixed bottom-0 left-0 right-0 z-40 hidden">
+    <button onclick="abrirModalCarrito()">
+      <span class="cuantos"><i class="fa-solid fa-cart-shopping"></i> <span id="total-pedido-flotante">0 platos</span></span>
+      <span class="ver">Ver y enviar pedido ›</span>
+      <strong id="valor-pedido-flotante">$ 0</strong>
+    </button>
   </footer>
 
   <!-- MODAL TIPO PEDIDO -->
@@ -276,25 +256,18 @@
       platosFiltrados.forEach((plato) => {
         const estaDisponible = plato.disponible !== undefined ? plato.disponible : true;
         const card = document.createElement("div");
-        card.className = `bg-slate-800 border rounded-2xl p-4.5 flex flex-col justify-between space-y-3.5 transition ${estaDisponible ? 'border-slate-700/80 shadow-md' : 'border-rose-900/30 opacity-60'}`;
+        card.className = `plato ${estaDisponible ? '' : 'agotado'}`;
+        const iconos = { sencillos: '🍲', asados: '🥩', bebidas: '🥤', porciones: '🍟' };
+        const descripcion = plato.desc && plato.desc !== 'Sin descripción' ? `<p>${textoPlano(plato.desc)}</p>` : '';
 
         card.innerHTML = `
-          <div>
-            <div class="flex justify-between items-start gap-2">
-              <h3 class="font-bold text-base text-white">${plato.nombre}</h3>
-              <span class="text-xs font-bold px-2.5 py-0.5 rounded shrink-0 ${estaDisponible ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-400 border border-rose-500/20'}">
-                ${estaDisponible ? 'Disponible' : 'Agotado'}
-              </span>
-            </div>
-            <p class="text-sm text-slate-300 mt-1">${plato.desc || 'Sin descripción'}</p>
+          <div class="plato-icono" aria-hidden="true">${iconos[categoriaSeleccionada] || '🍽️'}</div>
+          <div class="plato-info">
+            <h3>${textoPlano(plato.nombre)}</h3>
+            ${descripcion}
+            <span class="precio">$ ${Number(plato.precio || 0).toLocaleString("es-CO")}</span>
           </div>
-          <div class="space-y-2 pt-2 border-t border-slate-700/50">
-            <div class="flex justify-between items-center">
-              <span class="font-extrabold text-emerald-400 text-base">$ ${Number(plato.precio || 0).toLocaleString("es-CO")} COP</span>
-              ${estaDisponible ? `<button class="btn-agregar bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-sm font-bold transition active:scale-95 flex items-center gap-1.5"><i class="fa-solid fa-plus"></i> Agregar</button>` : `<span class="text-xs text-rose-400 font-semibold italic">Agotado</span>`}
-            </div>
-            <p class="text-xs text-slate-300 font-medium flex items-center gap-1"><i class="fa-solid fa-bag-shopping text-amber-400"></i> Para llevar: +$1.000 COP empaque</p>
-          </div>
+          ${estaDisponible ? `<button class="btn-agregar"><i class="fa-solid fa-plus"></i> Agregar</button>` : `<span class="sin">Agotado</span>`}
         `;
         const boton = card.querySelector('.btn-agregar');
         if (boton) boton.onclick = () => solicitarTipoPedido(plato.id, plato.nombre, Number(plato.precio || 0));
@@ -370,7 +343,8 @@
       const totalItems = carrito.reduce((acc, item) => acc + item.cantidad, 0);
 
       if (totalItems > 0) {
-        totalTexto.textContent = `${totalItems} ${totalItems === 1 ? 'plato seleccionado' : 'platos seleccionados'}`;
+        totalTexto.textContent = `${totalItems} ${totalItems === 1 ? 'plato' : 'platos'}`;
+        document.getElementById("valor-pedido-flotante").textContent = `$ ${carrito.reduce((a, i) => a + i.precio * i.cantidad, 0).toLocaleString("es-CO")}`;
         barra.classList.remove("hidden");
       } else {
         barra.classList.add("hidden");
