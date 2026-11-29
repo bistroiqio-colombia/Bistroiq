@@ -70,19 +70,52 @@ body.cliente header > div:last-child button { flex-direction: column; gap: 2px; 
 .cliente .portada strong { font-size: 28px; line-height: 1.15; }
 .cliente .ayuda { font-size: 14px; line-height: 1.5; color: #94a3b8; }
 .cliente .ayuda b { color: #34d399; }
-.cliente .btn-cat { padding: 11px 18px; border-radius: 999px; font-size: 15px; }
-.cliente .plato { display: flex; align-items: center; gap: 14px; padding: 14px; background: #131d30; border: 1px solid #24304a; border-radius: 20px; }
-.cliente .plato-icono { flex: none; width: 58px; height: 58px; display: grid; place-items: center; font-size: 30px; border-radius: 16px; background: #1f2b47; }
-.cliente .plato-info { flex: 1; min-width: 0; }
-.cliente .plato h3 { font-size: 17px; font-weight: 800; color: #fff; line-height: 1.25; }
-.cliente .plato p { font-size: 13px; color: #94a3b8; margin-top: 2px; }
-.cliente .plato .precio { display: block; margin-top: 5px; font-size: 18px; font-weight: 800; color: #fbbf24; }
-.cliente .btn-agregar { flex: none; background: #047857; color: #fff; font-weight: 800; font-size: 14px; padding: 12px 14px; border-radius: 999px; }
-.cliente .btn-agregar:active { transform: scale(.95); }
-.cliente .plato.agotado { opacity: .55; }
-.cliente .plato .sin { flex: none; color: #fda4af; font-weight: 700; font-size: 13px; }
+.cliente .btn-cat, .mesera .btn-cat { padding: 11px 18px; border-radius: 999px; font-size: 15px; }
+.cliente .plato, .mesera .plato { display: flex; align-items: center; gap: 14px; padding: 14px; background: #131d30; border: 1px solid #24304a; border-radius: 20px; }
+.cliente .plato-icono, .mesera .plato-icono { flex: none; width: 58px; height: 58px; display: grid; place-items: center; font-size: 30px; border-radius: 16px; background: #1f2b47; }
+.cliente .plato-info, .mesera .plato-info { flex: 1; min-width: 0; }
+.cliente .plato h3, .mesera .plato h3 { font-size: 17px; font-weight: 800; color: #fff; line-height: 1.25; }
+.cliente .plato p, .mesera .plato p { font-size: 13px; color: #94a3b8; margin-top: 2px; }
+.cliente .plato .precio, .mesera .plato .precio { display: block; margin-top: 5px; font-size: 18px; font-weight: 800; color: #fbbf24; }
+.cliente .btn-agregar, .mesera .btn-agregar { flex: none; background: #047857; color: #fff; font-weight: 800; font-size: 14px; padding: 12px 14px; border-radius: 999px; }
+.cliente .btn-agregar:active, .mesera .btn-agregar:active { transform: scale(.95); }
+.cliente .plato.agotado, .mesera .plato.agotado { opacity: .55; }
+.cliente .plato .sin, .mesera .plato .sin { flex: none; color: #fda4af; font-weight: 700; font-size: 13px; }
 .cliente .barra-pedido { padding: 12px 14px 14px; background: linear-gradient(transparent, #070a10 35%); }
 .cliente .barra-pedido button { width: 100%; max-width: 720px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #047857; color: #fff; border-radius: 999px; padding: 16px 20px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 .cliente .barra-pedido .cuantos { font-size: 13px; font-weight: 700; white-space: nowrap; }
 .cliente .barra-pedido .ver { font-size: 15px; font-weight: 800; }
 .cliente .barra-pedido strong { font-size: 15px; white-space: nowrap; }
+
+/* ===== Panel de mesera: letra grande ===== */
+body.mesera header { padding: 12px 14px; }
+body.mesera header h1 { font-size: 18px; }
+body.mesera header h1 + p { font-size: 12px; }
+body.mesera header > div:first-child > div:first-child { display: none; }
+body.mesera header button { font-size: 13px; padding: 10px 12px; border-radius: 14px; }
+.mesera main section { padding: 16px; }
+.mesera main section h2 { font-size: 18px; white-space: normal; }
+.mesera main section > div > span { font-size: 14px; padding: 5px 12px; }
+.mesera main section > label { font-size: 17px; }
+.mesera [id^="contenedor-"] > .text-center { font-size: 15px; }
+.mesera .aviso { display: flex; flex-direction: column; gap: 12px; width: 100%; padding: 16px; border-radius: 18px; }
+.mesera .aviso.listo { background: #0d2b24; border: 2px solid #34d399; }
+.mesera .aviso.llamado { background: #33230a; border: 2px solid #fbbf24; }
+.mesera .aviso.cuenta { border-width: 2px; }
+.mesera .aviso .mesa { font-size: 30px; font-weight: 800; color: #fbbf24; line-height: 1.1; }
+.mesera .aviso li { font-size: 20px; font-weight: 700; color: #fff; line-height: 1.35; margin-top: 4px; }
+.mesera .aviso .llevar { display: inline-block; background: #fbbf24; color: #111827; font-size: 13px; padding: 2px 8px; border-radius: 8px; vertical-align: middle; }
+.mesera .aviso .nota { display: block; margin-top: 6px; background: #fef3c7; color: #111827; border-radius: 10px; padding: 7px 11px; font-size: 17px; font-weight: 800; text-transform: uppercase; }
+.mesera .aviso.llamado span, .mesera .aviso.cuenta span { font-size: 20px; white-space: normal; }
+.mesera .aviso.llamado i, .mesera .aviso.cuenta i { font-size: 20px; }
+.mesera .aviso.cuenta p { font-size: 17px; white-space: normal; margin-top: 6px; }
+.mesera .aviso.cuenta p span { display: block; font-size: 28px; }
+.mesera .aviso .accion { width: 100%; display: flex; justify-content: center; align-items: center; gap: 8px; padding: 15px; border-radius: 14px; font-size: 18px; font-weight: 800; color: #fff; background: #047857; }
+.mesera .aviso.llamado .accion { background: #b45309; }
+.mesera .aviso .accion:active { transform: scale(.97); }
+.mesera .btn-mesa { font-size: 18px; padding: 16px 4px; border-width: 2px; }
+.mesera .btn-mesa.border-indigo-500 { background: #4338ca; border-color: #a5b4fc; color: #fff; }
+.mesera #mesa-seleccionada-label { font-size: 16px; font-weight: 800; color: #a5b4fc; }
+.mesera #resumen-mesa-pie { font-size: 13px; }
+.mesera #total-pedido-mesera { font-size: 20px; }
+.mesera #barra-pedido-mesera button { font-size: 16px; padding: 15px 18px; border-radius: 999px; }
