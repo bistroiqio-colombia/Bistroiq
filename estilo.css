@@ -57,3 +57,32 @@ body input, body select { font-size: 16px; }
 .plato-control h3 { font-size: 17px; white-space: normal; }
 .plato-control p { font-size: 14px; }
 .plato-control button { font-size: 14px; padding: 10px 12px; }
+
+/* ===== Menú del cliente ===== */
+body.cliente header { padding: 10px 14px; gap: 8px; }
+body.cliente header h1 { font-size: 18px; white-space: nowrap; }
+body.cliente header h1 + p { font-size: 13px; }
+body.cliente header > div:first-child { gap: 0; }
+body.cliente header > div:first-child > div:first-child { display: none; }
+body.cliente header > div:last-child { gap: 8px; }
+body.cliente header > div:last-child button { flex-direction: column; gap: 2px; padding: 7px 10px; font-size: 11px; white-space: nowrap; border-radius: 14px; }
+.cliente .portada { min-height: 190px; border-radius: 22px; }
+.cliente .portada strong { font-size: 28px; line-height: 1.15; }
+.cliente .ayuda { font-size: 14px; line-height: 1.5; color: #94a3b8; }
+.cliente .ayuda b { color: #34d399; }
+.cliente .btn-cat { padding: 11px 18px; border-radius: 999px; font-size: 15px; }
+.cliente .plato { display: flex; align-items: center; gap: 14px; padding: 14px; background: #131d30; border: 1px solid #24304a; border-radius: 20px; }
+.cliente .plato-icono { flex: none; width: 58px; height: 58px; display: grid; place-items: center; font-size: 30px; border-radius: 16px; background: #1f2b47; }
+.cliente .plato-info { flex: 1; min-width: 0; }
+.cliente .plato h3 { font-size: 17px; font-weight: 800; color: #fff; line-height: 1.25; }
+.cliente .plato p { font-size: 13px; color: #94a3b8; margin-top: 2px; }
+.cliente .plato .precio { display: block; margin-top: 5px; font-size: 18px; font-weight: 800; color: #fbbf24; }
+.cliente .btn-agregar { flex: none; background: #047857; color: #fff; font-weight: 800; font-size: 14px; padding: 12px 14px; border-radius: 999px; }
+.cliente .btn-agregar:active { transform: scale(.95); }
+.cliente .plato.agotado { opacity: .55; }
+.cliente .plato .sin { flex: none; color: #fda4af; font-weight: 700; font-size: 13px; }
+.cliente .barra-pedido { padding: 12px 14px 14px; background: linear-gradient(transparent, #070a10 35%); }
+.cliente .barra-pedido button { width: 100%; max-width: 720px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #047857; color: #fff; border-radius: 999px; padding: 16px 20px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.cliente .barra-pedido .cuantos { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.cliente .barra-pedido .ver { font-size: 15px; font-weight: 800; }
+.cliente .barra-pedido strong { font-size: 15px; white-space: nowrap; }
