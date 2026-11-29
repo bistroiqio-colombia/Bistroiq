@@ -146,6 +146,11 @@
       return texto.split(", ").map(nombre => `<li>${limpiar(nombre)}</li>`).join('');
     }
 
+    function horaPedido(fecha) {
+      const d = new Date(fecha || '');
+      return isNaN(d) ? '' : `🕒 ${d.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })} · `;
+    }
+
     const qComandas = query(collection(db, "pedidos_cocina"), where("estado", "==", "PENDIENTE"));
     onSnapshot(qComandas, (snapshot) => {
       const contenedor = document.getElementById("contenedor-comandas");
@@ -164,7 +169,9 @@
       }
 
       contenedor.innerHTML = "";
-      snapshot.forEach((docSnap) => {
+      // El pedido que lleva más tiempo esperando sale primero
+      const enOrden = [...snapshot.docs].sort((a, b) => String(a.data().fecha || '').localeCompare(String(b.data().fecha || '')));
+      enOrden.forEach((docSnap) => {
         const item = docSnap.data();
         const id = docSnap.id;
 
@@ -173,7 +180,7 @@
         card.innerHTML = `
           <div class="cab">
             <span>${limpiar(item.mesa || 'Mesa')}</span>
-            <small>#${limpiar(item.comanda || '101')}</small>
+            <small>${horaPedido(item.fecha)}#${limpiar(item.comanda || '101')}</small>
           </div>
           <ul>${lineasPedido(item.resumen)}</ul>
           <button class="btn-listo"><i class="fa-solid fa-check"></i> Plato Listo para Servir</button>
