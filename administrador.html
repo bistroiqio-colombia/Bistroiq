@@ -213,13 +213,14 @@
       for (let i = 1; i <= 6; i++) {
         const nombreMesa = `Mesa #${i}`;
         const card = document.createElement("div");
-        card.className = "bg-slate-900 border border-slate-700 p-3.5 rounded-xl flex flex-col justify-between gap-3 text-center";
+        card.id = `mesa-${i}`;
+        card.className = "mesa-card mesa-libre p-3.5 rounded-xl flex flex-col justify-between gap-3 text-center";
         card.innerHTML = `
           <div>
             <p class="font-extrabold text-white text-sm">${nombreMesa}</p>
-            <p class="text-[10px] text-slate-400 mt-0.5" id="saldo-mesa-${i}">Libre</p>
+            <p class="estado" id="saldo-mesa-${i}">Libre</p>
           </div>
-          <button onclick="cierreDirectoMesa('${nombreMesa}')" class="bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/40 py-2 px-2 rounded-lg text-xs font-bold transition active:scale-95 shadow">
+          <button onclick="cierreDirectoMesa('${nombreMesa}')" class="py-2 px-2 rounded-lg text-xs font-bold transition active:scale-95 shadow">
             Cerrar Mesa
           </button>
         `;
@@ -236,7 +237,10 @@
       });
       for (let i = 1; i <= 6; i++) {
         const saldo = saldos[`Mesa #${i}`] || 0;
-        document.getElementById(`saldo-mesa-${i}`).textContent = saldo > 0 ? `Debe ${pesos(saldo)}` : "Libre";
+        const ocupada = saldo > 0;
+        document.getElementById(`saldo-mesa-${i}`).innerHTML = ocupada ? `Ocupada<small>Debe ${pesos(saldo)}</small>` : "Libre";
+        document.getElementById(`mesa-${i}`).classList.toggle("mesa-ocupada", ocupada);
+        document.getElementById(`mesa-${i}`).classList.toggle("mesa-libre", !ocupada);
       }
     });
 
