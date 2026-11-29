@@ -6,6 +6,7 @@
   <title>BistroIQ - Panel de Cocina (KDS)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="estilo.css">
 </head>
 <body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col pb-12" onclick="desbloquearAudioGeneral()">
 
@@ -38,7 +39,7 @@
         <span id="contador-comandas" class="bg-amber-500/20 text-amber-300 text-xs px-2.5 py-1 rounded-full font-semibold">0 Pendientes</span>
       </div>
 
-      <div id="contenedor-comandas" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div id="contenedor-comandas" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
         <div class="text-center text-slate-400 text-sm py-8 col-span-full">Esperando nuevas comandas en tiempo real...</div>
       </div>
     </div>
@@ -132,6 +133,16 @@
       } catch (e) { console.error(e); }
     }
 
+    // Un plato por línea, con la etiqueta PARA LLEVAR resaltada
+    function lineasPedido(resumen) {
+      const texto = String(resumen || '');
+      const detalle = [...texto.matchAll(/(\d+)x (.+?) \((Comer Aquí|Para Llevar)\)(?=, \d+x |$)/g)];
+      if (detalle.length) {
+        return detalle.map(m => `<li>${m[1]} × ${limpiar(m[2])}${m[3] === 'Para Llevar' ? ' <span class="llevar">PARA LLEVAR</span>' : ''}</li>`).join('');
+      }
+      return texto.split(", ").map(nombre => `<li>${limpiar(nombre)}</li>`).join('');
+    }
+
     const qComandas = query(collection(db, "pedidos_cocina"), where("estado", "==", "PENDIENTE"));
     onSnapshot(qComandas, (snapshot) => {
       const contenedor = document.getElementById("contenedor-comandas");
@@ -155,18 +166,14 @@
         const id = docSnap.id;
 
         const card = document.createElement("div");
-        card.className = "bg-slate-800 border border-amber-500/40 rounded-2xl p-4 space-y-3 shadow-lg flex flex-col justify-between";
+        card.className = "comanda";
         card.innerHTML = `
-          <div class="space-y-2">
-            <div class="flex justify-between items-center border-b border-slate-700 pb-2">
-              <span class="font-black text-amber-400 text-base">${item.mesa || 'Mesa'}</span>
-              <span class="bg-amber-500/20 text-amber-300 text-xs px-2.5 py-0.5 rounded-full font-bold">#${item.comanda || '101'}</span>
-            </div>
-            <p class="text-sm font-bold text-white leading-relaxed">${limpiar(item.resumen)}</p>
+          <div class="cab">
+            <span>${limpiar(item.mesa || 'Mesa')}</span>
+            <small>#${limpiar(item.comanda || '101')}</small>
           </div>
-          <button class="btn-listo w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs shadow transition active:scale-95 flex items-center justify-center gap-2">
-            <i class="fa-solid fa-check"></i> Plato Listo para Servir
-          </button>
+          <ul>${lineasPedido(item.resumen)}</ul>
+          <button class="btn-listo"><i class="fa-solid fa-check"></i> Plato Listo para Servir</button>
         `;
         card.querySelector('.btn-listo').onclick = () => marcarComandaLista(id, item.mesa, item.resumen);
         contenedor.appendChild(card);
@@ -186,7 +193,7 @@
         const disponible = plato.disponible !== undefined ? plato.disponible : true;
 
         const card = document.createElement("div");
-        card.className = `bg-slate-900 border rounded-xl p-3 flex justify-between items-center space-x-2 transition w-full ${disponible ? 'border-slate-700 shadow-sm' : 'border-rose-900/50 bg-rose-950/10'}`;
+        card.className = `plato-control bg-slate-900 border rounded-xl p-3 flex justify-between items-center space-x-2 transition w-full ${disponible ? 'border-slate-700 shadow-sm' : 'border-rose-900/50 bg-rose-950/10'}`;
         card.innerHTML = `
           <div class="space-y-0.5 overflow-hidden min-w-0">
             <h3 class="font-bold text-xs text-white truncate">${plato.nombre}</h3>
