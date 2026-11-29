@@ -6,9 +6,13 @@
   <title>BistroIQ - Panel de Mesera</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
   <link rel="stylesheet" href="estilo.css">
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col pb-24 overflow-x-hidden" onclick="desbloquearAudioMesera()">
+<body class="mesera bg-slate-900 text-slate-100 min-h-screen flex flex-col pb-24 overflow-x-hidden" onclick="desbloquearAudioMesera()">
 
   <header class="bg-slate-800 border-b border-slate-700 p-3 sticky top-0 z-50 flex justify-between items-center shadow-md w-full">
     <div class="flex items-center gap-2 overflow-hidden min-w-0">
@@ -87,6 +91,13 @@
           <i class="fa-solid fa-utensils text-indigo-400"></i> Menú Dinámico
         </h2>
         <span class="text-[11px] text-indigo-300 font-semibold truncate" id="mesa-seleccionada-label">Mesa #3</span>
+      </div>
+
+      <div class="flex gap-2.5 overflow-x-auto no-scrollbar py-1 text-sm font-bold text-slate-200">
+        <button onclick="filtrarMenuMesera('sencillos', this)" class="btn-cat bg-emerald-600 text-white px-4.5 py-2.5 rounded-xl shrink-0 transition shadow-sm border border-emerald-500/40 font-bold">🍲 Sencillos</button>
+        <button onclick="filtrarMenuMesera('asados', this)" class="btn-cat bg-slate-800 hover:bg-slate-700 border border-slate-700 px-4.5 py-2.5 rounded-xl shrink-0 transition">🥩 Asados</button>
+        <button onclick="filtrarMenuMesera('bebidas', this)" class="btn-cat bg-slate-800 hover:bg-slate-700 border border-slate-700 px-4.5 py-2.5 rounded-xl shrink-0 transition">🥤 Bebidas</button>
+        <button onclick="filtrarMenuMesera('porciones', this)" class="btn-cat bg-slate-800 hover:bg-slate-700 border border-slate-700 px-4.5 py-2.5 rounded-xl shrink-0 transition">🍟 Porciones</button>
       </div>
 
       <div id="contenedor-menu-mesera" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -201,13 +212,13 @@
         const alerta = docSnap.data();
         const id = docSnap.id;
         const card = document.createElement("div");
-        card.className = "bg-amber-950/30 border border-amber-500/40 p-2.5 rounded-xl flex items-center justify-between gap-2 w-full";
+        card.className = "aviso llamado";
         card.innerHTML = `
           <div class="flex items-center gap-2 overflow-hidden min-w-0">
             <i class="fa-solid fa-bell text-amber-400 text-xs animate-pulse shrink-0"></i>
             <span class="font-bold text-white text-xs truncate">${alerta.mesa || 'Mesa'} solicita atención</span>
           </div>
-          <button onclick="atenderLlamado('${id}')" class="bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold transition shrink-0">Atendido</button>
+          <button onclick="atenderLlamado('${id}')" class="accion">Atendido</button>
         `;
         contenedor.appendChild(card);
       });
@@ -237,7 +248,7 @@
         const esEfectivo = (cuenta.metodo || 'EFECTIVO').toUpperCase().includes("EFECTIVO");
 
         const card = document.createElement("div");
-        card.className = `p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 w-full ${esEfectivo ? 'bg-emerald-950/30 border-emerald-500/40' : 'bg-indigo-950/30 border-indigo-500/40'}`;
+        card.className = `aviso cuenta border ${esEfectivo ? 'bg-emerald-950/30 border-emerald-500/40' : 'bg-indigo-950/30 border-indigo-500/40'}`;
         card.innerHTML = `
           <div class="space-y-1 min-w-0 overflow-hidden">
             <div class="flex items-center gap-1.5">
@@ -248,7 +259,7 @@
               Pago: ${esEfectivo ? '💵 EFECTIVO' : '📲 TRANSFERENCIA'} • <span class="text-amber-400 font-black">$ ${montoActual.toLocaleString("es-CO")} COP</span>
             </p>
           </div>
-          <button onclick="confirmarMontoYEnviar('${id}', '${cuenta.mesa}', ${montoActual})" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-[11px] font-bold transition shadow active:scale-95 flex items-center gap-1 shrink-0">
+          <button onclick="confirmarMontoYEnviar('${id}', '${cuenta.mesa}', ${montoActual})" class="accion">
             <i class="fa-solid fa-paper-plane text-[10px]"></i> Enviar Cuenta
           </button>
         `;
@@ -276,6 +287,19 @@
     };
 
     const qPedidosListosCocina = query(collection(db, "pedidos_cocina"), where("estado", "==", "LISTO"));
+    // Separa el pedido en un renglón por plato, con la nota y si es para llevar
+    function lineasPedido(resumen) {
+      const texto = String(resumen || 'Orden lista');
+      const detalle = [...texto.matchAll(/(\d+)x (.+?) \((Comer Aquí|Para Llevar)\)(?=, \d+x |$)/g)];
+      if (detalle.length) {
+        return detalle.map(m => {
+          const [, plato, nota] = m[2].match(/^(.*?)(?: \[Nota: ([^\]]*)\])?$/);
+          return `<li>${m[1]} × ${limpiar(plato)}${m[3] === 'Para Llevar' ? ' <span class="llevar">PARA LLEVAR</span>' : ''}${nota ? `<span class="nota">✏️ ${limpiar(nota)}</span>` : ''}</li>`;
+        }).join('');
+      }
+      return texto.split(", ").map(nombre => `<li>${limpiar(nombre)}</li>`).join('');
+    }
+
     onSnapshot(qPedidosListosCocina, (snapshot) => {
       const contenedor = document.getElementById("contenedor-pedidos-listos");
       const contador = document.getElementById("contador-pedidos-listos");
@@ -293,20 +317,19 @@
       }
 
       contenedor.innerHTML = "";
-      snapshot.forEach((docSnap) => {
+      // El pedido más antiguo se entrega primero
+      const enOrden = [...snapshot.docs].sort((a, b) => String(a.data().fecha || '').localeCompare(String(b.data().fecha || '')));
+      enOrden.forEach((docSnap) => {
         const pedido = docSnap.data();
         const idPedido = docSnap.id;
-        const textoMensaje = `${pedido.mesa || 'Mesa'} • ${pedido.resumen || 'Orden lista'}`;
 
         const card = document.createElement("div");
-        card.className = "bg-emerald-950/30 border border-emerald-500/40 p-3 rounded-xl flex items-start justify-between gap-3 w-full";
+        card.className = "aviso listo";
         card.innerHTML = `
-          <div class="flex items-start gap-2 min-w-0 flex-1">
-            <i class="fa-solid fa-circle-check text-emerald-400 text-sm animate-pulse shrink-0 mt-0.5"></i>
-            <span class="font-bold text-white text-xs whitespace-normal break-words leading-relaxed">${limpiar(textoMensaje)}</span>
-          </div>
-          <button onclick="marcarPedidoEntregadoDirecto('${idPedido}', '${pedido.mesa}')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1 rounded-lg text-[11px] font-bold transition shadow shrink-0 active:scale-95">
-            Entregado
+          <p class="mesa">${limpiar(pedido.mesa || 'Mesa')}</p>
+          <ul>${lineasPedido(pedido.resumen)}</ul>
+          <button onclick="marcarPedidoEntregadoDirecto('${idPedido}', '${pedido.mesa}')" class="accion">
+            ✔ Entregado
           </button>
         `;
         contenedor.appendChild(card);
@@ -327,34 +350,63 @@
       }
     };
 
+    let menuMesera = [];
+    let categoriaMesera = 'sencillos';
+
     onSnapshot(collection(db, "inventario_insumos"), (snapshot) => {
+      menuMesera = [];
+      snapshot.forEach((docSnap) => menuMesera.push({ id: docSnap.id, ...docSnap.data() }));
+      renderizarMenuMesera();
+    });
+
+    window.filtrarMenuMesera = function(cat, elemento) {
+      categoriaMesera = cat;
+      document.querySelectorAll('.btn-cat').forEach(btn => {
+        btn.className = 'btn-cat bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-4.5 py-2.5 rounded-xl shrink-0 transition';
+      });
+      elemento.className = 'btn-cat bg-emerald-600 text-white border border-emerald-500/40 px-4.5 py-2.5 rounded-xl shrink-0 transition shadow-sm font-bold';
+      renderizarMenuMesera();
+    };
+
+    function renderizarMenuMesera() {
       const contenedorMenu = document.getElementById("contenedor-menu-mesera");
-      if (snapshot.empty) {
-        contenedorMenu.innerHTML = `<div class="text-center text-slate-400 text-xs py-4 col-span-full">No hay productos en el menú.</div>`;
+      const platosFiltrados = menuMesera.filter(plato => {
+        const cat = (plato.categoria || '').toLowerCase();
+        const nom = (plato.nombre || '').toLowerCase();
+        
+        if (categoriaMesera === 'sencillos') {
+          return cat.includes('sencillo') || nom.includes('albondiga') || nom.includes('cerdo') || nom.includes('higado') || nom.includes('sopa') || nom.includes('corriente') || (!cat && !nom.includes('asado') && !nom.includes('jugo') && !nom.includes('gaseosa') && !nom.includes('papas'));
+        }
+        if (categoriaMesera === 'asados') return cat.includes('asado') || nom.includes('asado') || nom.includes('carne') || nom.includes('pollo') || nom.includes('churrasco');
+        if (categoriaMesera === 'bebidas') return cat.includes('bebida') || nom.includes('jugo') || nom.includes('gaseosa') || nom.includes('cerveza') || nom.includes('agua');
+        if (categoriaMesera === 'porciones') return cat.includes('porcion') || nom.includes('papas') || nom.includes('patacones') || nom.includes('yuca') || nom.includes('arroz');
+        return true;
+      });
+
+      if (platosFiltrados.length === 0) {
+        contenedorMenu.innerHTML = `<div class="text-center text-slate-400 text-xs py-4 col-span-full">No hay productos en esta categoría.</div>`;
         return;
       }
       contenedorMenu.innerHTML = "";
-      snapshot.forEach((docSnap) => {
-        const plato = docSnap.data();
-        const id = docSnap.id;
+      const iconos = { sencillos: '🍲', asados: '🥩', bebidas: '🥤', porciones: '🍟' };
+      platosFiltrados.forEach((plato) => {
         const disponible = plato.disponible !== undefined ? plato.disponible : true;
 
         const card = document.createElement("div");
-        card.className = `bg-slate-900 border rounded-xl p-3 flex justify-between items-center space-x-2 transition w-full ${disponible ? 'border-slate-700/80 shadow-sm' : 'border-rose-900/30 opacity-60'}`;
+        card.className = `plato ${disponible ? '' : 'agotado'}`;
         card.innerHTML = `
-          <div class="space-y-0.5 overflow-hidden min-w-0">
-            <h3 class="font-bold text-xs text-white truncate">${plato.nombre}</h3>
-            <p class="text-emerald-400 text-xs font-semibold">$ ${Number(plato.precio || 0).toLocaleString("es-CO")}</p>
+          <div class="plato-icono" aria-hidden="true">${iconos[categoriaMesera]}</div>
+          <div class="plato-info">
+            <h3>${limpiar(plato.nombre)}</h3>
+            <span class="precio">$ ${Number(plato.precio || 0).toLocaleString("es-CO")}</span>
           </div>
-          <div class="shrink-0">
-            ${disponible ? `<button class="btn-add bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1 rounded-lg text-xs font-bold transition active:scale-95"><i class="fa-solid fa-plus text-[10px]"></i> Añadir</button>` : `<span class="text-[10px] text-rose-400 font-semibold">Agotado</span>`}
-          </div>
+          ${disponible ? `<button class="btn-add btn-agregar"><i class="fa-solid fa-plus"></i> Añadir</button>` : `<span class="sin">Agotado</span>`}
         `;
         const boton = card.querySelector('.btn-add');
-        if (boton) boton.onclick = () => agregarPlatoMesera(id, plato.nombre, Number(plato.precio || 0));
+        if (boton) boton.onclick = () => agregarPlatoMesera(plato.id, plato.nombre, Number(plato.precio || 0));
         contenedorMenu.appendChild(card);
       });
-    });
+    }
 
     window.seleccionarMesa = function(nombreMesa) {
       if (pedidoActual.length > 0 && nombreMesa !== mesaActual) {
