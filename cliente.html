@@ -97,6 +97,10 @@
         <h3 class="font-bold text-white text-lg" id="modal-tipo-titulo">Selecciona una opción</h3>
         <p class="text-sm text-slate-300">¿Cómo deseas disfrutar tu plato?</p>
       </div>
+      <div class="space-y-2 text-left">
+        <label for="nota-plato" class="block text-sm font-bold text-white">¿Algún cambio en tu plato? <span class="text-slate-400 font-normal">(opcional)</span></label>
+        <textarea id="nota-plato" rows="2" maxlength="120" placeholder="Ej: sin ensalada, sin yuca, arroz blanco" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-base text-white"></textarea>
+      </div>
       <div class="space-y-3">
         <button onclick="confirmarAgregarAlCarrito(false)" class="w-full bg-slate-700 hover:bg-slate-650 border border-slate-600 text-white p-4 rounded-xl font-bold text-sm transition flex items-center justify-between active:scale-95">
           <span>🍽️ Para Comer Aquí</span>
@@ -307,9 +311,13 @@
       renderizarMenu();
     };
 
+    let contadorItems = 0;
+    const textoPlano = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
     window.solicitarTipoPedido = function(id, nombre, precio) {
       platoTemporalSeleccionado = { id, nombre, precio };
       document.getElementById("modal-tipo-titulo").textContent = nombre;
+      document.getElementById("nota-plato").value = "";
       document.getElementById("modal-tipo-pedido").classList.remove("hidden");
     };
 
@@ -324,13 +332,17 @@
       const recargo = esParaLlevar ? 1000 : 0;
       const precioFinal = precio + recargo;
       const etiquetaLlevar = esParaLlevar ? " (Para Llevar)" : " (Comer Aquí)";
-      const itemKey = `${id}_${esParaLlevar ? 'llevar' : 'aqui'}`;
+      // Se quitan los signos que confundirían la lectura del pedido
+      const nota = document.getElementById("nota-plato").value.replace(/[<>()\[\]]/g, " ").replace(/\s+/g, " ").trim();
+      const etiquetaNota = nota ? ` [Nota: ${nota}]` : "";
 
-      const existe = carrito.find(item => item.key === itemKey);
+      // El mismo plato con otra nota va en una línea aparte
+      const existe = carrito.find(item => item.id === id && item.esParaLlevar === esParaLlevar && item.nota === nota);
       if (existe) {
         existe.cantidad += 1;
       } else {
-        carrito.push({ key: itemKey, id, nombre: `${nombre}${etiquetaLlevar}`, precio: precioFinal, esParaLlevar, cantidad: 1 });
+        const itemKey = `item${++contadorItems}`;
+        carrito.push({ key: itemKey, id, nota, nombre: `${nombre}${etiquetaNota}${etiquetaLlevar}`, plato: nombre, precio: precioFinal, esParaLlevar, cantidad: 1 });
       }
       cerrarModalTipoPedido();
       actualizarBarraCarrito();
@@ -388,7 +400,8 @@
         row.className = "bg-slate-900/90 p-3.5 rounded-xl border border-slate-700 flex items-center justify-between gap-3";
         row.innerHTML = `
           <div class="overflow-hidden space-y-0.5">
-            <h4 class="font-bold text-sm text-white truncate">${item.nombre}</h4>
+            <h4 class="font-bold text-sm text-white truncate">${textoPlano(item.plato)}</h4>
+            ${item.nota ? `<p class="text-sm font-bold text-amber-300 break-words">✏️ ${textoPlano(item.nota)}</p>` : ''}
             <p class="text-xs ${item.esParaLlevar ? 'text-amber-300' : 'text-emerald-400'} font-semibold">${item.esParaLlevar ? '🛍️ Para Llevar (+ $1.000 empaque)' : '🍽️ Para Comer Aquí'}</p>
           </div>
           <div class="flex items-center gap-2 shrink-0">
@@ -408,8 +421,12 @@
 
     window.confirmarEnviarCocina = async function() {
       if (carrito.length === 0 || enviandoPedido) return;
-      enviandoPedido = true;
       const resumen = carrito.map(i => `${i.cantidad}x ${i.nombre}`).join(", ");
+      if (resumen.length > 1000) {
+        alert("⚠️ El pedido es muy largo. Envíalo en dos partes.");
+        return;
+      }
+      enviandoPedido = true;
       const subtotalPedido = carrito.reduce((acc, item) => acc + (item.precio * item.cantidad), 0);
 
       try {
