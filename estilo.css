@@ -45,7 +45,15 @@ body input, body select { font-size: 16px; }
 .comanda ul { list-style: none; margin: 0; padding: 0; flex: 1; }
 .comanda li { font-size: 24px; font-weight: 700; color: #fff; padding: 8px 0; border-top: 1px solid #26324c; line-height: 1.35; overflow-wrap: anywhere; }
 .comanda .llevar { display: inline-block; background: #fbbf24; color: #111827; font-size: 15px; font-weight: 800; border-radius: 8px; padding: 2px 9px; vertical-align: middle; }
+.comanda .nota { display: block; margin-top: 8px; background: #fef3c7; color: #111827; border-radius: 10px; padding: 8px 12px; font-size: 22px; font-weight: 800; text-transform: uppercase; }
 .comanda .btn-listo { width: 100%; background: #047857; color: #fff; font-size: 20px; font-weight: 800; padding: 17px; border: 0; border-radius: 14px; cursor: pointer; }
+/* Administrador: verde = libre, rojo = ocupada */
+.mesa-card { border: 2px solid; color: #fff; }
+.mesa-card.mesa-libre { background: #065f46; border-color: #34d399; }
+.mesa-card.mesa-ocupada { background: #991b1b; border-color: #f87171; }
+.mesa-card .estado { margin-top: 4px; font-size: 16px; font-weight: 800; text-transform: uppercase; }
+.mesa-card .estado small { display: block; margin-top: 2px; font-size: 13px; text-transform: none; }
+.mesa-card button { background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.4); color: #fff; }
 .plato-control h3 { font-size: 17px; white-space: normal; }
 .plato-control p { font-size: 14px; }
 .plato-control button { font-size: 14px; padding: 10px 12px; }
