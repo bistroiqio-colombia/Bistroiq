@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BistroIQ - Contactos de la página</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col pb-20">
+
+  <header class="bg-slate-800 border-b border-slate-700 p-3 sticky top-0 z-50 flex justify-between items-center shadow-md">
+    <div class="flex items-center gap-2 overflow-hidden">
+      <div class="bg-teal-600/30 p-2 rounded-xl border border-teal-500/30 shrink-0">
+        <i class="fa-solid fa-address-book text-teal-300 text-lg" aria-hidden="true"></i>
+      </div>
+      <div class="truncate">
+        <h1 class="font-bold text-sm sm:text-base text-white leading-tight truncate">Contactos de la página</h1>
+        <p class="text-[10px] sm:text-xs text-teal-300 font-bold truncate">Solo soporte • BistroIQ</p>
+      </div>
+    </div>
+    <button onclick="volverInicio()" class="bg-slate-700 hover:bg-slate-600 text-slate-300 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition active:scale-95 flex items-center gap-1">
+      <i class="fa-solid fa-house text-xs"></i> Salir
+    </button>
+  </header>
+
+  <main class="flex-1 p-4 max-w-3xl mx-auto w-full space-y-5">
+    <div class="franja" aria-hidden="true"></div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 text-center">
+        <p class="text-xs text-slate-300 font-bold">Por contactar</p>
+        <p id="num-nuevos" class="text-3xl font-black text-amber-400">0</p>
+      </div>
+      <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 text-center">
+        <p class="text-xs text-slate-300 font-bold">Total</p>
+        <p id="num-total" class="text-3xl font-black text-teal-300">0</p>
+      </div>
+    </div>
+
+    <div id="lista-contactos" class="space-y-3">
+      <div class="text-center text-slate-300 text-sm py-6">Cargando contactos...</div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { protegerPanel } from "./acceso.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getFirestore, collection, onSnapshot, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDV780O1ZNeTaGFI3vCTbHpiLAzHO1hIf8",
+      authDomain: "bistroiq-colombia.firebaseapp.com",
+      projectId: "bistroiq-colombia",
+      storageBucket: "bistroiq-colombia.firebasestorage.app",
+      messagingSenderId: "745222925239",
+      appId: "1:745222925239:web:12d0ecca6b65f1e15c1632"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    await protegerPanel(app, "soporte");
+    const limpiar = (t) => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+    const telefonoWA = (n) => { const d = String(n).replace(/\D/g, ""); return d.length === 10 ? "57" + d : d; };
+    const verTel = (n) => { const d = String(n).replace(/\D/g, ""); return d.length === 10 ? `${d.slice(0,3)} ${d.slice(3,6)} ${d.slice(6)}` : d; };
+
+    onSnapshot(collection(db, "contactos"), (snap) => {
+      const lista = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+      document.getElementById("num-total").textContent = lista.length;
+      document.getElementById("num-nuevos").textContent = lista.filter(c => c.contactado !== true).length;
+      const cont = document.getElementById("lista-contactos");
+      if (lista.length === 0) {
+        cont.innerHTML = `<div class="text-center text-slate-300 text-sm py-6">Aún no hay contactos. Aparecerán aquí cuando alguien deje sus datos en la página.</div>`;
+        return;
+      }
+      cont.innerHTML = lista.map(c => {
+        const hecho = c.contactado === true;
+        const fecha = new Date(c.fecha).toLocaleString("es-CO", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+        const mensaje = encodeURIComponent(`Hola ${c.nombre}, soy de BistroIQ. Vi que te interesó ver la app con el menú de ${c.restaurante}. ¿Te muestro cómo queda?`);
+        return `<div class="bg-slate-800 border ${hecho ? "border-slate-700" : "border-amber-500/50"} rounded-2xl p-4 space-y-2">
+          <div class="flex justify-between items-start gap-2">
+            <div>
+              <p class="font-black text-white text-lg leading-tight">${limpiar(c.nombre)}</p>
+              <p class="text-sm text-teal-300 font-bold">${limpiar(c.restaurante)}</p>
+            </div>
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${hecho ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"}">${hecho ? "Contactado" : "Nuevo"}</span>
+          </div>
+          <p class="text-slate-100 text-base font-bold">📱 ${limpiar(verTel(c.whatsapp))}</p>
+          ${c.correo ? `<p class="text-sm text-slate-300">✉️ ${limpiar(c.correo)}</p>` : ""}
+          <p class="text-xs text-slate-400">${limpiar(fecha)}</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <a href="https://wa.me/${limpiar(telefonoWA(c.whatsapp))}?text=${mensaje}" target="_blank" rel="noopener" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl text-sm font-bold">Escribir por WhatsApp</a>
+            <button onclick="marcarContacto('${limpiar(c.id)}', ${!hecho})" class="bg-slate-700 hover:bg-slate-600 text-slate-100 px-4 py-2.5 rounded-xl text-sm font-bold">${hecho ? "Volver a Nuevo" : "Marcar contactado"}</button>
+            <button onclick="borrarContacto('${limpiar(c.id)}')" class="text-slate-400 hover:text-rose-300 px-2 py-2.5 text-sm font-bold">Borrar</button>
+          </div>
+        </div>`;
+      }).join("");
+    }, (e) => {
+      console.error("Error al leer contactos:", e);
+      document.getElementById("lista-contactos").innerHTML = `<div class="text-center text-rose-300 text-sm py-6">No se pudieron leer los contactos. Revisa que publicaste las reglas de Firebase.</div>`;
+    });
+
+    window.marcarContacto = async function(id, valor) {
+      try { await updateDoc(doc(db, "contactos", id), { contactado: valor }); }
+      catch (e) { console.error(e); alert("⚠️ No se pudo actualizar."); }
+    };
+    window.borrarContacto = async function(id) {
+      if (!confirm("¿Borrar este contacto?")) return;
+      try { await deleteDoc(doc(db, "contactos", id)); }
+      catch (e) { console.error(e); alert("⚠️ No se pudo borrar."); }
+    };
+  </script>
+</body>
+</html>
