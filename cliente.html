@@ -95,6 +95,28 @@
     </div>
   </div>
 
+  <!-- MODAL RESEÑA -->
+  <div id="modal-resena" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="resena bg-slate-800 border border-slate-700 w-full max-w-sm rounded-2xl p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="text-center space-y-1">
+        <h3 class="font-bold text-white text-xl">¿Cómo te fue?</h3>
+        <p class="text-xs text-slate-300">Tu opinión nos ayuda a mejorar (opcional)</p>
+      </div>
+      <div id="resena-estrellas" class="resena-estrellas" role="group" aria-label="Calificación de 1 a 5 estrellas"></div>
+      <div class="space-y-2">
+        <p class="text-sm font-bold text-white">¿Qué te gustó?</p>
+        <div id="resena-gusto" class="resena-chips"></div>
+      </div>
+      <div class="space-y-2">
+        <p class="text-sm font-bold text-white">¿Qué podemos mejorar?</p>
+        <div id="resena-mejorar" class="resena-chips"></div>
+      </div>
+      <textarea id="resena-comentario" maxlength="300" rows="3" placeholder="Cuéntanos más (opcional)" class="w-full bg-slate-900 border border-slate-600 rounded-xl p-3 text-sm text-white"></textarea>
+      <button id="resena-enviar" onclick="enviarResena()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3.5 rounded-xl font-bold text-base shadow active:scale-95">Enviar opinión</button>
+      <button onclick="cerrarResena()" class="w-full text-slate-300 hover:text-white text-sm text-center font-bold block">Ahora no</button>
+    </div>
+  </div>
+
   <!-- MODAL PEDIR CUENTA -->
   <div id="modal-pedir-cuenta" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden transition-opacity">
     <div class="bg-slate-800 border border-slate-700 w-full max-w-sm rounded-2xl p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
@@ -494,11 +516,75 @@
           ? `ℹ️ Tu cuenta por ${formato(resultado.total)} ya fue solicitada.`
           : `✅ Solicitud enviada por ${formato(resultado.total)}. La mesera se acercará con la cuenta (${metodoPago}).`);
         cerrarModalPedirCuenta();
+        abrirResena();
       } catch (e) {
         console.error("Error al pedir la cuenta:", e);
         alert("⚠️ No se pudo solicitar la cuenta. Revisa tu internet e intenta de nuevo.");
       } finally {
         enviandoCuenta = false;
+      }
+    };
+
+    // ---------- RESEÑA DEL CLIENTE ----------
+    const OPCIONES_RESENA = [["comida","😋 Comida"],["atencion","🙋 Atención"],["rapidez","⚡ Rapidez"],["limpieza","✨ Limpieza"],["precio","💲 Precio"]];
+    let resenaEstrellas = 0;
+    let resenaGusto = [];
+    let resenaMejorar = [];
+    let enviandoResena = false;
+
+    function pintarResena() {
+      document.getElementById("resena-estrellas").innerHTML = [1,2,3,4,5].map(n =>
+        `<button type="button" onclick="ponerEstrellas(${n})" class="${n <= resenaEstrellas ? 'activa' : ''}" aria-label="${n} estrellas">★</button>`).join("");
+      const chips = (lista, tipo) => OPCIONES_RESENA.map(([clave, texto]) =>
+        `<button type="button" onclick="alternarResena('${tipo}','${clave}')" class="${lista.includes(clave) ? 'activo-' + tipo : ''}">${texto}</button>`).join("");
+      document.getElementById("resena-gusto").innerHTML = chips(resenaGusto, "gusto");
+      document.getElementById("resena-mejorar").innerHTML = chips(resenaMejorar, "mejorar");
+    }
+    window.ponerEstrellas = function(n) { resenaEstrellas = n; pintarResena(); };
+    window.alternarResena = function(tipo, clave) {
+      const lista = tipo === "gusto" ? resenaGusto : resenaMejorar;
+      const i = lista.indexOf(clave);
+      if (i >= 0) lista.splice(i, 1); else lista.push(clave);
+      pintarResena();
+    };
+    function abrirResena() {
+      // Se pide una sola vez cada 4 horas en este celular
+      try {
+        const ultima = Number(localStorage.getItem("bistroiq_resena") || 0);
+        if (Date.now() - ultima < 4 * 60 * 60 * 1000) return;
+      } catch (e) {}
+      resenaEstrellas = 0; resenaGusto = []; resenaMejorar = [];
+      document.getElementById("resena-comentario").value = "";
+      pintarResena();
+      document.getElementById("modal-resena").classList.remove("hidden");
+    }
+    function recordarResena() { try { localStorage.setItem("bistroiq_resena", String(Date.now())); } catch (e) {} }
+    window.cerrarResena = function() {
+      recordarResena();
+      document.getElementById("modal-resena").classList.add("hidden");
+    };
+    window.enviarResena = async function() {
+      if (enviandoResena) return;
+      if (resenaEstrellas < 1) { alert("Toca las estrellas para calificar."); return; }
+      enviandoResena = true;
+      try {
+        const comentario = document.getElementById("resena-comentario").value.replace(/[<>]/g, " ").trim().slice(0, 300);
+        await addDoc(collection(db, "resenas"), {
+          mesa: mesaParam,
+          estrellas: resenaEstrellas,
+          gusto: resenaGusto,
+          mejorar: resenaMejorar,
+          comentario: comentario,
+          fecha: new Date().toISOString()
+        });
+        recordarResena();
+        document.getElementById("modal-resena").classList.add("hidden");
+        alert("🙏 ¡Gracias por tu opinión!");
+      } catch (e) {
+        console.error("Error al enviar la opinión:", e);
+        alert("⚠️ No se pudo enviar tu opinión. Intenta de nuevo.");
+      } finally {
+        enviandoResena = false;
       }
     };
 
