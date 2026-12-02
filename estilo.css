@@ -119,3 +119,13 @@ body.mesera header button { font-size: 13px; padding: 10px 12px; border-radius: 
 .mesera #resumen-mesa-pie { font-size: 13px; }
 .mesera #total-pedido-mesera { font-size: 20px; }
 .mesera #barra-pedido-mesera button { font-size: 16px; padding: 15px 18px; border-radius: 999px; }
+
+
+/* ===== Reseña del cliente ===== */
+body .resena-estrellas { display:flex; justify-content:center; gap:6px; }
+body .resena-estrellas button { font-size:44px; line-height:1; color:#475569; background:none; border:0; padding:0 2px; }
+body .resena-estrellas button.activa { color:#fbbf24; }
+body .resena-chips { display:flex; flex-wrap:wrap; gap:8px; }
+body .resena-chips button { font-size:14px; font-weight:700; color:#e2e8f0; background:#0f172a; border:1px solid #475569; border-radius:999px; padding:10px 14px; }
+body .resena-chips button.activo-gusto { background:#065f46; border-color:#34d399; color:#fff; }
+body .resena-chips button.activo-mejorar { background:#b45309; border-color:#fbbf24; color:#fff; }
