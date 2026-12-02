@@ -22,6 +22,7 @@
       <a id="ir-mesera" href="mesera.html" class="tarjeta hidden"><span class="icono" style="background:#4f46e5">🛎️</span><span><strong>Soy Mesera</strong><small>Mesas y comandas</small></span><span class="flecha">›</span></a>
       <a id="ir-cocina" href="Cocina.html" class="tarjeta hidden"><span class="icono" style="background:#d97706">🔥</span><span><strong>Soy Cocina</strong><small>Pedidos por preparar</small></span><span class="flecha">›</span></a>
       <a id="ir-admin" href="administrador.html" class="tarjeta hidden"><span class="icono" style="background:#7c3aed">📊</span><span><strong>Administrador / Caja</strong><small>Ventas y control</small></span><span class="flecha">›</span></a>
+      <a id="ir-contactos" href="contactos.html" class="tarjeta hidden"><span class="icono" style="background:#0d9488">📇</span><span><strong>Contactos de la página</strong><small>Interesados que dejaron sus datos</small></span><span class="flecha">›</span></a>
       <button id="btn-ingreso" type="button" onclick="abrirIngreso()" class="tarjeta"><span class="icono" style="background:#7c3aed">🔒</span><span><strong>Ingreso del personal</strong><small>Mesera, cocina y administrador</small></span><span class="flecha">›</span></button>
       <button id="btn-salir" type="button" onclick="cerrarSesion()" class="salir hidden">Cerrar sesión</button>
       <footer>BistroIQ • Todos los derechos reservados</footer>
@@ -82,6 +83,7 @@
         return;
       }
       Object.keys(PANELES).forEach(r => ver(`ir-${r}`, rol === "soporte"));
+      ver("ir-contactos", rol === "soporte");
       ver("btn-ingreso", !usuario);
       ver("btn-salir", !!usuario);
     });
