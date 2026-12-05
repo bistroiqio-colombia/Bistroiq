@@ -395,7 +395,7 @@
         const card = document.createElement("div");
         card.className = `plato ${disponible ? '' : 'agotado'}`;
         card.innerHTML = `
-          <div class="plato-icono" aria-hidden="true">${iconos[categoriaMesera]}</div>
+          ${(typeof plato.foto === "string" && plato.foto.startsWith("data:image/jpeg;base64,")) ? `<div class="plato-icono con-foto"><img src="${plato.foto}" alt="" loading="lazy"></div>` : `<div class="plato-icono" aria-hidden="true">${iconos[categoriaMesera]}</div>`}
           <div class="plato-info">
             <h3>${limpiar(plato.nombre)}</h3>
             <span class="precio">$ ${Number(plato.precio || 0).toLocaleString("es-CO")}</span>
