@@ -283,7 +283,7 @@
         const descripcion = plato.desc && plato.desc !== 'Sin descripción' ? `<p>${textoPlano(plato.desc)}</p>` : '';
 
         card.innerHTML = `
-          <div class="plato-icono" aria-hidden="true">${iconos[categoriaSeleccionada] || '🍽️'}</div>
+          ${fotoOIcono(plato, iconos[categoriaSeleccionada] || '🍽️')}
           <div class="plato-info">
             <h3>${textoPlano(plato.nombre)}</h3>
             ${descripcion}
@@ -296,6 +296,10 @@
         contenedorMenu.appendChild(card);
       });
     }
+
+    const fotoOIcono = (plato, icono) => (typeof plato.foto === "string" && plato.foto.startsWith("data:image/jpeg;base64,"))
+      ? `<div class="plato-icono con-foto"><img src="${plato.foto}" alt="${textoPlano(plato.nombre)}" loading="lazy"></div>`
+      : `<div class="plato-icono" aria-hidden="true">${icono}</div>`;
 
     window.filtrarCategoria = function(cat, elemento) {
       categoriaSeleccionada = cat;
