@@ -124,6 +124,14 @@
           <label class="text-sm font-bold text-slate-200 block mb-1.5">Descripción Corta:</label>
           <input type="text" id="desc-plato" placeholder="Ej. Con patacones y ensalada." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-base text-white">
         </div>
+        <div>
+          <label class="text-sm font-bold text-slate-200 block mb-1.5">Foto del plato (opcional):</label>
+          <div class="flex items-center gap-3">
+            <img id="foto-previa" class="foto-mini" alt="" hidden>
+            <input type="file" id="foto-plato" accept="image/*" class="w-full text-sm text-slate-300 bg-slate-900 border border-slate-700 rounded-xl p-2.5">
+          </div>
+          <p id="foto-estado" class="text-xs text-slate-400 mt-1">Escoge una foto de tu galería. La app la reduce sola.</p>
+        </div>
         <button type="submit" class="w-full bg-purple-600 hover:bg-purple-500 text-white font-bold py-3.5 rounded-xl text-sm shadow">Guardar y Publicar Plato</button>
       </form>
     </section>
@@ -160,6 +168,7 @@
       getDocsFromServer,
       runTransaction,
       setDoc,
+      updateDoc,
       deleteDoc,
       query, 
       where 
@@ -410,19 +419,82 @@
         const card = document.createElement("div");
         card.className = "bg-slate-900 p-4 rounded-xl border border-slate-700 flex justify-between items-center shadow-sm gap-2";
         card.innerHTML = `
-          <div class="space-y-1 overflow-hidden">
+          ${esFotoValida(item.foto) ? `<img class="foto-mini" src="${item.foto}" alt="">` : `<div class="foto-mini grid place-items-center text-xl">🍽️</div>`}
+          <div class="space-y-1 overflow-hidden flex-1 min-w-0">
             <h3 class="font-bold text-sm text-white truncate">${item.nombre}</h3>
             <p class="text-xs text-indigo-300 font-bold capitalize">Categoría: ${item.categoria || 'sencillos'}</p>
             <p class="text-emerald-400 text-sm font-black">$ ${Number(item.precio || 0).toLocaleString("es-CO")} COP</p>
+          </div>
+          <div class="flex flex-col gap-1.5 shrink-0">
+            <button class="btn-foto bg-indigo-950/50 hover:bg-indigo-900/60 text-indigo-200 border border-indigo-900/40 p-2.5 rounded-lg text-xs transition" title="Poner o cambiar la foto"><i class="fa-solid fa-camera"></i> Foto</button>
+            ${esFotoValida(item.foto) ? `<button class="btn-quitar-foto text-slate-400 text-xs underline">Quitar foto</button>` : ''}
           </div>
           <button class="btn-eliminar bg-rose-950/40 hover:bg-rose-900/60 text-rose-300 border border-rose-900/40 p-2.5 rounded-lg text-xs transition shrink-0" title="Eliminar plato">
             <i class="fa-solid fa-trash"></i> Eliminar
           </button>
         `;
         card.querySelector('.btn-eliminar').onclick = () => eliminarPlatoFirebase(item.id, item.nombre);
+        card.querySelector('.btn-foto').onclick = () => elegirFotoPlato(item.id, item.nombre);
+        const quitar = card.querySelector('.btn-quitar-foto');
+        if (quitar) quitar.onclick = async () => {
+          try { await updateDoc(doc(db, "inventario_insumos", item.id), { foto: "" }); } catch (e) { console.error(e); alert("No se pudo quitar la foto."); }
+        };
         contenedorMenu.appendChild(card);
       });
     }
+
+    const esFotoValida = (f) => typeof f === "string" && f.startsWith("data:image/jpeg;base64,");
+
+    // Reduce la foto a un cuadrado de 400 px (JPEG) para que el menú cargue rápido
+    function reducirFoto(archivo) {
+      return new Promise((resolve, reject) => {
+        const lector = new FileReader();
+        lector.onerror = () => reject(new Error("No se pudo leer la foto"));
+        lector.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("La foto no se pudo abrir"));
+          img.onload = () => {
+            const lado = Math.min(img.width, img.height);
+            const sx = (img.width - lado) / 2, sy = (img.height - lado) / 2;
+            const lienzo = document.createElement("canvas");
+            lienzo.width = 400; lienzo.height = 400;
+            lienzo.getContext("2d").drawImage(img, sx, sy, lado, lado, 0, 0, 400, 400);
+            resolve(lienzo.toDataURL("image/jpeg", 0.72));
+          };
+          img.src = lector.result;
+        };
+        lector.readAsDataURL(archivo);
+      });
+    }
+
+    let fotoNueva = "";
+    document.getElementById("foto-plato").addEventListener("change", async (e) => {
+      const estado = document.getElementById("foto-estado");
+      const previa = document.getElementById("foto-previa");
+      const archivo = e.target.files[0];
+      fotoNueva = ""; previa.hidden = true;
+      if (!archivo) return;
+      try {
+        fotoNueva = await reducirFoto(archivo);
+        previa.src = fotoNueva; previa.hidden = false;
+        estado.textContent = "Foto lista ✅";
+      } catch (err) { console.error(err); estado.textContent = "No se pudo usar esa foto. Prueba con otra."; }
+    });
+
+    window.elegirFotoPlato = function(id, nombre) {
+      const entrada = document.createElement("input");
+      entrada.type = "file"; entrada.accept = "image/*";
+      entrada.onchange = async () => {
+        const archivo = entrada.files[0];
+        if (!archivo) return;
+        try {
+          const foto = await reducirFoto(archivo);
+          await updateDoc(doc(db, "inventario_insumos", id), { foto });
+          alert(`✅ Foto de "${nombre}" guardada.`);
+        } catch (err) { console.error(err); alert("No se pudo guardar la foto. Prueba con otra."); }
+      };
+      entrada.click();
+    };
 
     window.agregarPlato = async function(event) {
       event.preventDefault();
@@ -433,8 +505,12 @@
       const idUnico = nombre.toLowerCase().replace(/[^a-z0-9]/g, '_');
 
       try {
-        await setDoc(doc(db, "inventario_insumos", idUnico), { nombre, precio, categoria, desc, disponible: true });
+        const datosPlato = { nombre, precio, categoria, desc, disponible: true };
+        if (fotoNueva) datosPlato.foto = fotoNueva;
+        await setDoc(doc(db, "inventario_insumos", idUnico), datosPlato);
         document.getElementById("form-nuevo-plato").reset();
+        fotoNueva = ""; document.getElementById("foto-previa").hidden = true;
+        document.getElementById("foto-estado").textContent = "Escoge una foto de tu galería. La app la reduce sola.";
         alert(`✅ Plato "${nombre}" publicado con éxito.`);
       } catch (e) { console.error(e); }
     };
